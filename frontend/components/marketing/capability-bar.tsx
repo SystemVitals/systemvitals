@@ -1,32 +1,26 @@
-import { Activity, Bell, Layers } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { SITE } from "@/lib/site";
-
-const GROUPS = [
-  { label: "Monitors", items: SITE.capabilities.monitors, Icon: Activity },
-  { label: "Channels", items: SITE.capabilities.channels, Icon: Bell },
-  { label: "Platform", items: SITE.capabilities.platform, Icon: Layers },
-] as const;
+import { Mail, MessageSquare, Send, Webhook } from "lucide-react";
 
 export function CapabilityBar() {
   return (
-    <div className="border-t border-b border-border bg-muted/40">
-      <div className="mx-auto flex max-w-5xl flex-wrap items-start justify-between gap-6 px-4 py-6 sm:flex-nowrap">
-        {GROUPS.map(({ label, items, Icon }) => (
-          <div key={label} className="flex flex-col gap-2">
-            <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              <Icon className="h-3.5 w-3.5" />
-              {label}
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {items.map((item) => (
-                <Badge key={item} variant="outline">
-                  {item}
-                </Badge>
-              ))}
-            </div>
-          </div>
-        ))}
+    <div className="border-y bg-background/60">
+      <div className="mx-auto flex max-w-[1160px] flex-col items-center justify-between gap-5 px-5 py-8 md:flex-row sm:px-8">
+        <p className="text-sm font-medium text-muted-foreground">Get alerts where your team works</p>
+        <ul className="grid grid-cols-2 gap-x-10 gap-y-4 sm:flex sm:gap-7 lg:gap-14">
+          {[
+            { Icon: Mail, name: "Email" },
+            { Icon: MessageSquare, name: "Slack" },
+            { Icon: Send, name: "Telegram" },
+            { Icon: Webhook, name: "Webhooks" },
+          ].map(({ Icon, name }) => (
+            <li
+              key={name}
+              className="flex items-center gap-2 font-heading text-base font-bold tracking-tight text-foreground/80 lg:text-lg"
+            >
+              <Icon className="size-5" aria-hidden />
+              {name}
+            </li>
+          ))}
+        </ul>
       </div>
     </div>
   );

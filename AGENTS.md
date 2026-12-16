@@ -33,6 +33,19 @@ once. Scoped and legacy tokens are rejected with `Account session required`.
 Organizations appear only as `OverviewOrganization { id name slug }`; the
 response never exposes creator identity data.
 
+The signed-in header, favicon, organization switcher and AI workspace share
+one `accountDownChecks` poll. Use 15 seconds in the foreground and 60 seconds
+when hidden for the favicon. Other checks pause when hidden. Return only
+membership-scoped DOWN rows with check and organization identity, type, open
+outage start and latest HTTP failure code. Access follows `accountOverview`.
+
+The `/agents` page builds read-only investigation prompts from live results.
+Never interpolate URL input, targets, runbooks or raw errors into a prompt.
+Anonymous snapshots omit check and organization identifiers. MCP exposes
+`list_down_checks`, `get_check_evidence` and the `triage_outages` prompt only
+to ACCOUNT credentials. The optional HTTP bridge serves one account with an
+independent key and an explicit tool allowlist, read-only by default.
+
 Personal access tokens use the explicit `account:manage` scope, no workspace
 binding, and `ACCOUNT` credential discovery mode. They delegate public product
 operations across the issuer's current organization memberships plus GraphQL

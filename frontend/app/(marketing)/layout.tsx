@@ -3,9 +3,10 @@ import { MarketingFooter } from "@/components/marketing/footer";
 
 export default function MarketingLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-full flex-col">
+    <div className="flex min-h-dvh flex-col bg-white">
+      <a className="sr-only focus:not-sr-only" href="#content">Skip to content</a>
       <MarketingNav />
-      <main className="flex-1">{children}</main>
+      <main id="content" className="flex-1">{children}</main>
       <MarketingFooter />
     </div>
   );

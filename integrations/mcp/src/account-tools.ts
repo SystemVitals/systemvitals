@@ -30,6 +30,26 @@ const pageFields = "id organizationId slug title checkIds branding";
 
 export const accountTools: readonly ToolDef[] = [
   accountTool(
+    "list_down_checks",
+    "List checks currently DOWN across all your organizations, including outage start times and latest HTTP failure codes. Excludes late and paused checks. Use get_check_evidence with a returned ID for details.",
+    {},
+    `query { accountDownChecks { id name slug type since statusCode organization { id name slug } } }`,
+    "accountDownChecks",
+  ),
+  accountTool(
+    "get_check_evidence",
+    "Inspect current status, expected behavior and up to 20 recent events for a check. Excludes destinations, ping credentials, IPs, operator text and raw errors. Verify whether the check has recovered before drawing conclusions.",
+    { id: id().describe("Check ID from list_down_checks") },
+    `query CheckEvidence($id: ID!) {
+      check(id: $id) {
+        id type status lastEventAt nextExpectedAt intervalSeconds periodSeconds
+        graceSeconds timeoutMs expectedStatus
+        events(limit: 20) { timestamp status responseTimeMs statusCode }
+      }
+    }`,
+    "check",
+  ),
+  accountTool(
     "get_account",
     "Get the account identity and all currently accessible organization workspaces.",
     {},

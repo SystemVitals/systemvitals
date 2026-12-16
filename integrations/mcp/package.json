@@ -1,11 +1,12 @@
 {
   "name": "@systemvitals/mcp",
   "version": "0.1.0",
-  "description": "SystemVitals MCP server for Claude Code",
+  "description": "SystemVitals monitoring tools for Codex, Claude Code, Gemini CLI and remote MCP clients",
   "type": "module",
   "license": "Apache-2.0",
   "bin": {
-    "systemvitals-mcp": "./dist/cli/mcp.js"
+    "systemvitals-mcp": "./dist/cli/mcp.js",
+    "systemvitals-mcp-http": "./dist/cli/http.js"
   },
   "files": [
     "dist",
@@ -19,6 +20,7 @@
   },
   "scripts": {
     "start": "tsx cli/mcp.ts",
+    "start:http": "tsx cli/http.ts",
     "build": "tsc -p tsconfig.build.json",
     "prepack": "npm run build",
     "test": "vitest run && npm run test:pack",

@@ -35,7 +35,7 @@ export function NeedsFixingCard({
   now: Date;
 }) {
   return (
-    <Card className="border-destructive/35">
+    <Card className={cn(entries.length && "ring-warning/30", entries.some(entry => entry.state === "DOWN") && "ring-destructive/30")}>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           Needs fixing
@@ -59,7 +59,7 @@ export function NeedsFixingCard({
               const duration = brokenDuration(entry, now);
               const down = entry.state === "DOWN";
               return (
-                <li key={entry.check.id} className="space-y-2 py-4 first:pt-0 last:pb-0">
+                <li key={entry.check.id} className="space-y-2 break-words py-4 first:pt-0 last:pb-0">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 space-y-1">
                       <span
@@ -82,7 +82,7 @@ export function NeedsFixingCard({
                       <div>
                         <Link
                           href={`/${entry.organization.slug}/${entry.check.slug}`}
-                          className="font-medium hover:underline"
+                          className="font-heading text-lg font-bold tracking-tight hover:text-primary hover:underline"
                         >
                           {entry.check.name}
                         </Link>

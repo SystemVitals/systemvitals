@@ -11,6 +11,7 @@ import {
   LayoutGrid,
   LogOut,
   Shield,
+  Sparkles,
   UserCog,
   Users,
   type LucideIcon,
@@ -37,7 +38,10 @@ interface NavSection {
 export const APP_NAV_SECTIONS: NavSection[] = [
   {
     label: "All organizations",
-    items: [{ label: "Overview", href: "/overview", icon: LayoutGrid }],
+    items: [
+      { label: "Overview", href: "/overview", icon: LayoutGrid },
+      { label: "AI agents", href: "/agents", icon: Sparkles },
+    ],
   },
   {
     label: "Monitoring",
@@ -71,8 +75,8 @@ export function isNavActive(pathname: string, href: string) {
 
 export function navLinkClass(active: boolean) {
   return cn(
-    "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-sidebar-foreground/80 transition-colors hover:bg-primary/10 hover:text-primary",
-    active && "bg-primary/10 text-primary",
+    "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-sidebar-foreground transition-colors hover:bg-accent hover:text-primary",
+    active && "bg-accent font-bold text-primary",
   );
 }
 
@@ -80,10 +84,10 @@ export function AppNavSections({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       {APP_NAV_SECTIONS.map((section) => (
         <div key={section.label} className="space-y-1">
-          <p className="px-3 text-[11px] font-medium uppercase tracking-wider text-sidebar-foreground/50">
+          <p className="px-3 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
             {section.label}
           </p>
           <ul className="space-y-0.5">
@@ -97,7 +101,7 @@ export function AppNavSections({ onNavigate }: { onNavigate?: () => void }) {
                     aria-current={active ? "page" : undefined}
                     className={navLinkClass(active)}
                   >
-                    <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <Icon className="size-[18px] shrink-0" aria-hidden="true" />
                     {label}
                   </Link>
                 </li>
@@ -110,24 +114,24 @@ export function AppNavSections({ onNavigate }: { onNavigate?: () => void }) {
   );
 }
 
-export function AppSidebar() {
+export function AppSidebar({ onSwitch }: { onSwitch?: () => void }) {
   const pathname = usePathname();
   const { user, logout } = useAuth();
 
   return (
-    <aside className="fixed inset-y-0 left-0 z-40 flex w-56 flex-col border-r bg-sidebar text-sidebar-foreground">
+    <aside className="fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r bg-sidebar text-sidebar-foreground">
       {/* Logo */}
-      <div className="flex h-14 items-center border-b border-sidebar-border px-4">
+      <div className="flex min-h-16 items-center border-b border-sidebar-border px-5">
         <Wordmark href="/dashboard" />
       </div>
 
       {/* Current organization, switcher, and create action */}
-      <div className="border-b border-sidebar-border py-3">
-        <OrgSwitcher />
+      <div className="border-b border-sidebar-border py-4">
+        <OrgSwitcher onSwitch={onSwitch} />
       </div>
 
       {/* Nav */}
-      <nav aria-label="Main" className="flex-1 overflow-y-auto px-2 py-4">
+      <nav aria-label="Main" className="flex-1 overflow-y-auto px-3 py-5">
         <AppNavSections />
       </nav>
 
@@ -138,7 +142,7 @@ export function AppSidebar() {
             href="/admin"
             className={navLinkClass(isNavActive(pathname, "/admin"))}
           >
-            <Shield className="h-4 w-4 shrink-0" />
+            <Shield className="size-[18px] shrink-0" />
             Admin
           </Link>
         </div>
@@ -146,7 +150,7 @@ export function AppSidebar() {
 
       {/* Bottom: user info + sign out */}
       <div className="border-t border-sidebar-border p-4">
-        <p className="mb-2 truncate text-xs text-sidebar-foreground/70" title={user?.email}>
+        <p className="mb-2 truncate px-2 text-sm font-medium" title={user?.email}>
           {user?.email}
         </p>
         <Button

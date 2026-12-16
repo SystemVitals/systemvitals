@@ -1,66 +1,59 @@
 import Link from "next/link";
+import { ArrowDown, ArrowRight, Check } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
-import { SITE } from "@/lib/site";
-import { Heartbeat } from "@/components/heartbeat";
-import { StatusBadge } from "@/components/status-badge";
-import { Card, CardContent } from "@/components/ui/card";
-
-const VITALS = [
-  { name: "api.acme.io", status: "UP" as const },
-  { name: "nightly-backup", status: "GRACE" as const },
-  { name: "payments-webhook", status: "DOWN" as const },
-];
+import { MonitorDemo } from "./monitor-demo";
 
 export function Hero() {
   return (
-    <section className="relative overflow-hidden px-4 py-20 sm:py-32">
-      <div className="mx-auto max-w-5xl">
-        <div className="flex flex-col items-start gap-8 lg:flex-row lg:items-center lg:gap-16">
-          {/* Left: copy */}
-          <div className="flex flex-col gap-6 lg:flex-1">
-            <p className="text-sm font-medium uppercase tracking-widest text-primary">
-              Uptime &amp; cron monitoring
-            </p>
-            <h1 className="font-heading text-4xl font-bold tracking-tight sm:text-6xl">
-              {SITE.tagline}
-            </h1>
-            <p className="max-w-lg text-lg text-muted-foreground">
-              Passive heartbeat dead-man&#39;s-switch, active HTTP/TCP/ping probing,
-              and multi-channel alerts — so you&#39;re first to know, not last.
-            </p>
-            <div className="flex flex-wrap items-center gap-3">
-              <Link href="/signup" className={buttonVariants({ size: "lg" })}>
-                Start free
-              </Link>
-              <Link
-                href="/#how-it-works"
-                className={buttonVariants({ variant: "ghost", size: "lg" })}
-              >
-                How it works
-              </Link>
-            </div>
+    <section className="relative isolate overflow-hidden">
+      <div
+        aria-hidden
+        className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_85%_65%,#dbf7ef,transparent_57%)]"
+      />
+      <div
+        aria-hidden
+        className="sv-grid absolute inset-0 -z-10 mask-[linear-gradient(110deg,transparent_30%,black)]"
+      />
+      <div className="mx-auto grid max-w-[1240px] items-center gap-12 px-5 pt-14 pb-16 sm:px-8 sm:py-20 lg:grid-cols-[1fr_1.04fr] lg:gap-10 lg:py-28">
+        <div>
+          <p className="flex items-center gap-2.5 font-mono text-xs font-semibold tracking-[.11em] text-primary uppercase">
+            <span className="size-2 rounded-full bg-emerald-500 ring-4 ring-emerald-100" />
+            Website, API &amp; cron monitoring
+          </p>
+          <h1 className="mt-6 text-[clamp(2rem,9vw,4.5rem)] leading-[1.07] font-extrabold tracking-[-.051em] lg:text-[clamp(3rem,4.9vw,3.9375rem)]">
+            Catch outages.
+            <br /> <span className="text-primary">Investigate with AI.</span>
+          </h1>
+          <p className="mt-6 max-w-[28rem] text-lg leading-relaxed text-pretty text-muted-foreground">
+            Get alerts when your website, API, or cron job fails. Ask Codex, Claude, or Gemini what
+            happened and what to check next.
+          </p>
+          <div className="mt-8 flex flex-wrap items-center gap-3">
+            <Link
+              href="/signup"
+              className={buttonVariants({
+                size: "lg",
+                className: "text-base font-semibold max-[360px]:px-3",
+              })}
+            >
+              Start free <ArrowRight aria-hidden />
+            </Link>
+            <Link
+              href="/#mcp"
+              className={buttonVariants({
+                variant: "outline",
+                size: "lg",
+                className: "border-input! text-base max-[360px]:px-3",
+              })}
+            >
+              See AI tools <ArrowDown aria-hidden />
+            </Link>
           </div>
-
-          {/* Right: EKG + vital-signs card */}
-          <div className="w-full lg:flex-1">
-            <Heartbeat variant="hero" className="text-primary" />
-            <Card className="mt-6">
-              <CardContent className="pt-4">
-                <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Vital signs
-                </p>
-                <ul className="flex flex-col gap-3">
-                  {VITALS.map(({ name, status }) => (
-                    <li key={name} className="flex items-center justify-between">
-                      <span className="font-mono text-sm">{name}</span>
-                      <StatusBadge status={status} />
-                    </li>
-                  ))}
-                </ul>
-              </CardContent>
-            </Card>
-          </div>
+          <p className="mt-4 flex items-center gap-2 text-sm text-muted-foreground">
+            <Check className="size-4 text-primary" aria-hidden /> 5 free checks · No credit card required
+          </p>
         </div>
+        <MonitorDemo />
       </div>
     </section>
   );

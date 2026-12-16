@@ -116,6 +116,8 @@ describe('isReservedOrgSlug', () => {
   it.each([
     'account',
     'admin',
+    'agents',
+    'overview',
     'api',
     'auth',
     'billing',

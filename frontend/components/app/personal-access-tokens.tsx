@@ -365,7 +365,7 @@ export function PersonalAccessTokensSection({ now = systemNow }: { now?: () => D
   }
 
   return (
-    <section id="personal-access-tokens" aria-label="Personal access tokens" className="scroll-mt-6 space-y-4">
+    <section id="personal-access-tokens" aria-label="Personal access tokens" className="scroll-mt-6 space-y-5">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
@@ -375,8 +375,8 @@ export function PersonalAccessTokensSection({ now = systemNow }: { now?: () => D
             </h2>
           </div>
           <p className="max-w-2xl text-sm text-muted-foreground">
-            Let AI agents like Claude Code, Codex, and Cursor, or your own scripts, manage
-            SystemVitals for you. A token acts as you across every organization you belong to,
+            Connect OpenAI Codex, Claude Code, Gemini CLI, Cursor, or your own scripts.
+            A token acts as you across every organization you belong to,
             with your current roles. Each secret is shown only once, when you create it.
           </p>
         </div>
@@ -388,6 +388,15 @@ export function PersonalAccessTokensSection({ now = systemNow }: { now?: () => D
           />
         </div>
       </header>
+
+      <div className="rounded-xl border border-primary/20 bg-accent/50 p-5 text-sm">
+        <h3 className="font-bold text-primary">Connect an AI agent with MCP</h3>
+        <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-muted-foreground">
+          <li><a className="font-semibold text-primary underline underline-offset-2" href="https://github.com/SystemVitals/systemvitals/tree/main/integrations/mcp#install" target="_blank" rel="noreferrer">Install the server</a> on the computer where you run your agent.</li>
+          <li>Create a token, save it privately, then copy the setup for your client.</li>
+          <li>Ask your agent which checks are down across all organizations.</li>
+        </ol>
+      </div>
 
       {refreshError && (
         <p
@@ -436,13 +445,13 @@ export function PersonalAccessTokensSection({ now = systemNow }: { now?: () => D
             <h3 className="mt-3 font-heading font-medium">No access tokens yet</h3>
             <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
               Create a personal access token to let an agent manage your account. You&apos;ll get
-              copy-and-paste setup for Claude Code, Codex, Cursor, or cURL.
+              setup instructions for Claude Code, Codex, Gemini CLI, Cursor, and cURL.
             </p>
           </div>
         ) : (
           // One keyed list, active first: a token revoked or expiring while the
           // page is open moves down in place instead of jumping elsewhere.
-          <ul className="divide-y">{[...activeTokens, ...inactiveTokens].map(renderToken)}</ul>
+          <ul aria-label="Access token history" className="divide-y">{[...activeTokens, ...inactiveTokens].map(renderToken)}</ul>
         )}
       </section>
 

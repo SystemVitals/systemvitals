@@ -7,10 +7,10 @@ export const contentType = OG_CONTENT_TYPE;
 
 export default async function Image() {
   return renderOgCard({
-    title: "Know the moment your systems",
-    titleAccent: "flatline.",
+    title: "Catch outages.",
+    titleAccent: "Investigate with AI.",
     subtitle:
-      "Heartbeat dead-man's-switch plus active HTTP, TCP and ping probing — with per-check notification routing and public status pages.",
+      SITE.description,
     pill: { label: "All systems operational", tone: "up" },
   });
 }

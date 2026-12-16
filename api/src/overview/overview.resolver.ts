@@ -5,6 +5,7 @@ import { CurrentUser } from '../common/current-user.decorator';
 import type { ApiPrincipal } from '../tokens/api-principal';
 import {
   AccountOverview,
+  DownCheck,
   OverviewRange,
 } from './models/account-overview.model';
 import { OverviewService } from './overview.service';
@@ -13,6 +14,13 @@ import { OverviewService } from './overview.service';
 @UseGuards(ApiAuthGuard)
 export class OverviewResolver {
   constructor(private readonly overviewService: OverviewService) {}
+
+  @Query(() => [DownCheck])
+  accountDownChecks(
+    @CurrentUser() principal: ApiPrincipal,
+  ): Promise<DownCheck[]> {
+    return this.overviewService.accountDownChecks(principal.userId);
+  }
 
   @Query(() => AccountOverview)
   accountOverview(

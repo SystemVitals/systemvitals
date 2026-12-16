@@ -3,7 +3,7 @@ import { Check, Mail, Send, Webhook } from "lucide-react";
 const ROUTES = [
   {
     name: "Email",
-    detail: "on-call@acme.dev",
+    detail: "on-call@example.com",
     Icon: Mail,
   },
   {
@@ -22,24 +22,22 @@ export function NotificationRouting() {
   return (
     <section
       aria-label="Per-check notification routing"
-      className="border-t border-border px-4 py-20 sm:py-28"
+      className="px-5 py-16 sm:px-8 lg:py-24"
     >
-      <div className="mx-auto max-w-6xl">
+      <div className="mx-auto max-w-[1176px]">
         <div className="grid gap-12 lg:grid-cols-[minmax(0,0.85fr)_minmax(24rem,1.15fr)] lg:items-center lg:gap-16">
           <div>
-            <p className="mb-2 text-sm font-medium uppercase tracking-widest text-primary">
+            <p className="mb-4 font-mono text-xs font-semibold uppercase tracking-widest text-primary">
               Per-check notification routing
             </p>
             <h2
               id="notification-routing-heading"
-              className="font-heading text-3xl font-bold tracking-tight sm:text-4xl"
+              className="text-4xl leading-tight font-extrabold tracking-[-.045em]"
             >
               Route each check to the right channels
             </h2>
             <p className="mt-4 text-muted-foreground">
-              Select exactly where each check should notify. The same routes
-              receive DOWN and recovery events, without a policy editor to
-              maintain.
+              Send database failures to your on-call team and backup alerts to a private inbox. Change destinations for each check from the dashboard.
             </p>
             <p className="mt-3 text-sm text-muted-foreground">
               Recovery is sent only when a DOWN check returns UP.
@@ -51,7 +49,7 @@ export function NotificationRouting() {
               <div>
                 <p className="font-heading font-semibold">Database API</p>
                 <p className="mt-0.5 font-mono text-xs text-muted-foreground">
-                  HTTP · every 30s
+                  HTTP · every minute
                 </p>
               </div>
               <span className="rounded-full border border-border bg-muted px-2.5 py-1 font-mono text-xs font-semibold tracking-wide text-foreground">

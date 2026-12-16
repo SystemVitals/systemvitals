@@ -10,6 +10,7 @@ import {
 import {
   BrokenState,
   type AccountOverview,
+  type DownCheck,
   type CheckBrokenTime,
   type OverviewOrganization,
 } from './models/account-overview.model';
@@ -48,6 +49,48 @@ interface LatestDownEvent {
 @Injectable()
 export class OverviewService {
   constructor(private readonly prisma: PrismaService) {}
+
+  // This runs on every signed-in screen. Filter in the database and skip
+  // historical buckets, healthy checks and private check fields.
+  async accountDownChecks(userId: string): Promise<DownCheck[]> {
+    const rows = await this.prisma.check.findMany({
+      where: {
+        status: 'DOWN',
+        project: { organization: { memberships: { some: { userId } } } },
+      },
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        type: true,
+        project: {
+          select: {
+            organization: { select: { id: true, name: true, slug: true } },
+          },
+        },
+        outages: {
+          where: { endedAt: null },
+          select: { startedAt: true },
+          orderBy: { startedAt: 'desc' },
+          take: 1,
+        },
+      },
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
+    });
+    const events = await this.latestDownEvents(
+      rows.filter((row) => row.type === 'HTTP').map((row) => row.id),
+    );
+    return rows.map(({ id, name, slug, type, project, outages }) => ({
+      id,
+      name,
+      slug,
+      type,
+      organization: project.organization,
+      since: outages[0]?.startedAt ?? null,
+      // A probe writes its event before the status change opens an outage.
+      statusCode: events.get(id)?.status_code ?? null,
+    }));
+  }
 
   async accountOverview(
     userId: string,
@@ -218,8 +261,8 @@ export class OverviewService {
    * LIMIT 1 walks the (check_id, timestamp) index backwards and stops at the
    * first DOWN event, instead of reading every event the check ever logged.
    */
-  private async downReasons(checkIds: string[]): Promise<Map<string, string>> {
-    if (checkIds.length === 0) return new Map();
+  private async latestDownEvents(checkIds: string[]) {
+    if (checkIds.length === 0) return new Map<string, LatestDownEvent>();
     const rows = await this.prisma.$queryRaw<LatestDownEvent[]>`
       SELECT c.id AS check_id, e.status_code, e.error
       FROM unnest(${checkIds}::text[]) AS c(id)
@@ -230,8 +273,13 @@ export class OverviewService {
         ORDER BY timestamp DESC
         LIMIT 1
       ) e`;
+    return new Map(rows.map((row) => [row.check_id, row]));
+  }
+
+  private async downReasons(checkIds: string[]): Promise<Map<string, string>> {
+    const events = await this.latestDownEvents(checkIds);
     const reasons = new Map<string, string>();
-    for (const row of rows) {
+    for (const row of events.values()) {
       const reason =
         row.status_code !== null ? `HTTP ${row.status_code}` : row.error;
       if (reason !== null) reasons.set(row.check_id, reason);

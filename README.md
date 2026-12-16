@@ -75,13 +75,38 @@ check. The dashboard and check detail page let users turn individual channels
 on or off, including turning every channel off with a clear
 `Notifications off` warning.
 
+## Finding outages
+
+The signed-in header shows the number of checks down across all your organizations.
+Open the dropdown for the latest HTTP failure code or missed heartbeat, when
+the outage began, and links to the check, AI investigation and outage history.
+The workspace switcher shows counts beside affected organizations. The browser
+tab badge counts up to 99, then shows 99+. Late heartbeats are separate from
+DOWN checks. The dashboard puts failures first and supports search and status
+filters.
+
+## Investigating with AI
+
+Open **AI agents** or select **Investigate with AI** on a failing check.
+Choose a diagnosis, timeline or draft update. **With MCP** prepares a prompt
+for a connected agent to look up current evidence. **Without MCP** prepares
+a snapshot with numbered checks, failure signals and UTC outage times. It
+omits names, identifiers, URLs and raw errors. Review the prompt and paste it
+into your AI client. The app sends nothing to a model automatically.
+
 ## Personal access tokens for agents
+
+[Install the MCP server](integrations/mcp/README.md#install) for OpenAI Codex,
+Anthropic Claude Code, Google Gemini CLI, or other MCP clients. The optional
+[private HTTP bridge](integrations/mcp/README.md#private-http-bridge) supports
+hosted API clients. Use `list_down_checks` and `get_check_evidence` for current
+outages and recent events. Clients supporting MCP prompts can run `triage_outages`.
 
 Open **Account > Personal access tokens > Create personal access token** to delegate
 account management to an agent. Name the token and pick an expiration (account
 tokens default to 30 days; the form shows the resulting date), then create it. The
 result walks through three steps: copy the token (it is shown only once), choose
-your agent and paste the generated Claude Code, Codex, Cursor, universal MCP, or
+your agent and paste the generated Claude Code, Codex, Gemini CLI, Cursor, universal MCP, or
 GraphQL/cURL setup, and try a suggested prompt. Closing without copying asks for
 confirmation because the token stays active; revoke it from the same page if its
 secret was lost. The token list shows active tokens first with relative created,
@@ -98,8 +123,7 @@ administration, and platform administration require your login session.
 Existing organization-scoped credentials stay valid and can be revoked from
 Account. The former Agent connections URL redirects to Account's personal-token
 section; the token list includes credentials from all organizations. See the
-[MCP guide](integrations/mcp/README.md) for tool coverage, source-checkout usage
-and the MCP package publication requirement.
+[MCP guide](integrations/mcp/README.md) for tool coverage and client configuration.
 
 ## Organization workspace compatibility
 

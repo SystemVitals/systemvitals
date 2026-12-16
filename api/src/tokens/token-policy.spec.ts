@@ -46,6 +46,7 @@ describe('account personal access policy', () => {
     'moveCheck',
     'organizationCheckAllowance',
     'accountOverview',
+    'accountDownChecks',
     'telegramConnectionPreview',
     'connectTelegramChannel',
     'createBillingCheckout',
@@ -174,6 +175,7 @@ describe('requireOperationAccess', () => {
     'moveCheck',
     'organizationCheckAllowance',
     'accountOverview',
+    'accountDownChecks',
   ])(
     'allows sessions to resolve the session-only operation %s',
     (operationName) => {
@@ -189,6 +191,7 @@ describe('requireOperationAccess', () => {
     'moveCheck',
     'organizationCheckAllowance',
     'accountOverview',
+    'accountDownChecks',
   ])(
     'denies scoped API tokens from the session-only operation %s',
     (operationName) => {
@@ -204,6 +207,7 @@ describe('requireOperationAccess', () => {
     'moveCheck',
     'organizationCheckAllowance',
     'accountOverview',
+    'accountDownChecks',
   ])(
     'denies legacy-broad API tokens from the session-only operation %s',
     (operationName) => {

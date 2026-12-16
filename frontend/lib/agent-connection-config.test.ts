@@ -26,14 +26,13 @@ describe("generateAgentConnectionConfig", () => {
       "claude-code",
       `read -rsp 'SystemVitals API token: ' SYSTEMVITALS_API_TOKEN
 printf '\\n'
-claude mcp add 'systemvitals-production-checks' --env 'SYSTEMVITALS_API_URL=https://api.systemvitals.example/graphql' --env "SYSTEMVITALS_API_TOKEN=$SYSTEMVITALS_API_TOKEN" -- npx -y @systemvitals/mcp
+claude mcp add 'systemvitals-production-checks' --env 'SYSTEMVITALS_API_URL=https://api.systemvitals.example/graphql' --env "SYSTEMVITALS_API_TOKEN=$SYSTEMVITALS_API_TOKEN" -- systemvitals-mcp
 unset SYSTEMVITALS_API_TOKEN`,
     ],
     [
       "codex",
       `[mcp_servers."Production checks"]
-command = "npx"
-args = ["-y", "@systemvitals/mcp"]
+command = "systemvitals-mcp"
 env = { SYSTEMVITALS_API_URL = "https://api.systemvitals.example/graphql", SYSTEMVITALS_API_TOKEN = "svt_secret" }`,
     ],
     [
@@ -41,11 +40,7 @@ env = { SYSTEMVITALS_API_URL = "https://api.systemvitals.example/graphql", SYSTE
       `{
   "mcpServers": {
     "Production checks": {
-      "command": "npx",
-      "args": [
-        "-y",
-        "@systemvitals/mcp"
-      ],
+      "command": "systemvitals-mcp",
       "env": {
         "SYSTEMVITALS_API_URL": "https://api.systemvitals.example/graphql",
         "SYSTEMVITALS_API_TOKEN": "svt_secret"
@@ -59,11 +54,7 @@ env = { SYSTEMVITALS_API_URL = "https://api.systemvitals.example/graphql", SYSTE
       `{
   "mcpServers": {
     "Production checks": {
-      "command": "npx",
-      "args": [
-        "-y",
-        "@systemvitals/mcp"
-      ],
+      "command": "systemvitals-mcp",
       "env": {
         "SYSTEMVITALS_API_URL": "https://api.systemvitals.example/graphql",
         "SYSTEMVITALS_API_TOKEN": "svt_secret"
@@ -106,8 +97,7 @@ unset SYSTEMVITALS_API_TOKEN`,
       expect(parsed).toEqual({
         mcpServers: {
           [adversarial.organizationName]: {
-            command: "npx",
-            args: ["-y", "@systemvitals/mcp"],
+            command: "systemvitals-mcp",
             env: {
               SYSTEMVITALS_API_URL: adversarial.apiUrl,
               SYSTEMVITALS_API_TOKEN: adversarial.token,
@@ -128,8 +118,7 @@ unset SYSTEMVITALS_API_TOKEN`,
     });
 
     expect(result).toBe(`[mcp_servers."prod\\"]\\n[mcp_servers.injected"]
-command = "npx"
-args = ["-y", "@systemvitals/mcp"]
+command = "systemvitals-mcp"
 env = { SYSTEMVITALS_API_URL = "https://example.test/\\"quoted\\"\\nline", SYSTEMVITALS_API_TOKEN = "svt_\\"quoted\\"\\\\backslash\\nnext" }`);
     expect(result).not.toContain("\n[mcp_servers.injected]");
 
@@ -144,8 +133,7 @@ env = { SYSTEMVITALS_API_URL = "https://example.test/\\"quoted\\"\\nline", SYSTE
       ),
     );
     expect(parsed.mcp_servers['prod"]\n[mcp_servers.injected']).toEqual({
-      command: "npx",
-      args: ["-y", "@systemvitals/mcp"],
+      command: "systemvitals-mcp",
       env: {
         SYSTEMVITALS_API_URL: 'https://example.test/"quoted"\nline',
         SYSTEMVITALS_API_TOKEN: 'svt_"quoted"\\backslash\nnext',
@@ -181,8 +169,7 @@ env = { SYSTEMVITALS_API_URL = "https://example.test/\\"quoted\\"\\nline", SYSTE
       ),
     );
     expect(parsed.mcp_servers[`name${controls}`]).toEqual({
-      command: "npx",
-      args: ["-y", "@systemvitals/mcp"],
+      command: "systemvitals-mcp",
       env: {
         SYSTEMVITALS_API_URL: `https://example.test/${controls}`,
         SYSTEMVITALS_API_TOKEN: `svt_${controls}`,
@@ -248,9 +235,7 @@ printf 'token-after=%s' "\${SYSTEMVITALS_API_TOKEN-unset}"`,
           "--env",
           `SYSTEMVITALS_API_TOKEN=${adversarial.token}`,
           "--",
-          "npx",
-          "-y",
-          "@systemvitals/mcp",
+          "systemvitals-mcp",
         ]);
         expect(tokenAfter).toBe("unset");
       } else {
@@ -286,11 +271,12 @@ printf 'token-after=%s' "\${SYSTEMVITALS_API_TOKEN-unset}"`,
     for (const client of [
       "claude-code",
       "codex",
+      "gemini",
       "cursor",
       "universal",
     ] satisfies AgentClient[]) {
       const result = generateAgentConnectionConfig({ client, ...input });
-      expect(result).toContain("@systemvitals/mcp");
+      expect(result).toContain("systemvitals-mcp");
       expect(result).not.toMatch(/integrations\/mcp|cli\/mcp|tsx/);
     }
   });
@@ -299,6 +285,7 @@ printf 'token-after=%s' "\${SYSTEMVITALS_API_TOKEN-unset}"`,
     for (const client of [
       "claude-code",
       "codex",
+      "gemini",
       "cursor",
       "universal",
     ] satisfies AgentClient[]) {
@@ -317,6 +304,15 @@ describe("account-scope MCP server names", () => {
     token: "svt_account_secret",
     scope: "account" as const,
   };
+
+  it("configures Gemini without persisting a bearer token or skipping confirmations", () => {
+    const config = generateAgentConnectionConfig({ ...base, client: "gemini" });
+    expect(config).not.toContain(base.token);
+    expect(JSON.parse(config).mcpServers.systemvitals).toEqual({
+      command: "systemvitals-mcp",
+      env: { SYSTEMVITALS_API_URL: base.apiUrl, SYSTEMVITALS_API_TOKEN: "$SYSTEMVITALS_API_TOKEN" },
+    });
+  });
 
   it("names the Claude Code server after the product", () => {
     expect(generateAgentConnectionConfig({ ...base, client: "claude-code" })).toContain(

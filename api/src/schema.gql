@@ -255,6 +255,16 @@ type DayCount {
   day: String!
 }
 
+type DownCheck {
+  id: ID!
+  name: String!
+  organization: OverviewOrganization!
+  since: DateTime
+  slug: String!
+  statusCode: Int
+  type: String!
+}
+
 type EmailVerificationConfirmationModel {
   maskedEmail: String
   organizationName: String
@@ -414,6 +424,7 @@ type ProjectModel {
 }
 
 type Query {
+  accountDownChecks: [DownCheck!]!
   accountOverview(range: OverviewRange!, timeZone: String): AccountOverview!
   apiCredential: ApiCredential!
   apiTokens: [ApiTokenModel!]!

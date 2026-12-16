@@ -489,7 +489,8 @@ describe("PersonalAccessTokensSection", () => {
     renderPage([queryMock([revoked, active, expired])]);
 
     await screen.findByRole("listitem", { name: /codex — production/i });
-    expect(screen.getAllByRole("listitem").map((item) => item.getAttribute("aria-label"))).toEqual([
+    const history = screen.getByRole("list", { name: "Access token history" });
+    expect(within(history).getAllByRole("listitem").map((item) => item.getAttribute("aria-label"))).toEqual([
       "Codex — Production",
       "Former Cursor",
       "Old deploy bot",

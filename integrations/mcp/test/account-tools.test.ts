@@ -15,6 +15,8 @@ const credential: Credential = {
   projectName: null,
 };
 const cases = [
+  { name: "list_down_checks", args: {}, field: "accountDownChecks" },
+  { name: "get_check_evidence", args: { id: "check1" }, field: "check" },
   { name: "get_account", args: {}, field: "me" },
   { name: "get_subscription", args: {}, field: "mySubscription" },
   {
@@ -127,6 +129,10 @@ describe("account credential tools", () => {
       );
       expect(validate(schema, parse(query))).toEqual([]);
       expect(query).toContain(field);
+      if (name === "get_check_evidence") {
+        expect(query).toContain("events(limit: 20)");
+        expect(query).not.toMatch(/sourceIp|target|pingSlug|error|agentInstructions|description/);
+      }
       expect(variables).toEqual(args);
       expect(result.content[0].text).toContain("result1");
     },

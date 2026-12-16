@@ -666,3 +666,17 @@ export const ACCOUNT_OVERVIEW = gql`
     }
   }
 `;
+
+export const ACCOUNT_DOWN_CHECKS = gql`
+  query AccountDownChecks {
+    accountDownChecks {
+      id
+      name
+      slug
+      type
+      statusCode
+      since
+      organization { id name slug }
+    }
+  }
+`;

@@ -1,65 +1,47 @@
-import { TerminalSquare } from "lucide-react";
-
-const INTERACTION_LINES = [
-  { type: "input" as const, text: "> create a heartbeat check for nightly-backup, 1h period, 10m grace" },
-  { type: "output" as const, text: "✓ check created — ping: https://systemvitals.app/ping/8f3c…" },
-  { type: "input" as const, text: "> route its alerts to Email, Telegram, and my incident webhook" },
-  { type: "output" as const, text: "✓ routing saved · DOWN + recovery (DOWN → UP)" },
-];
+import { ArrowUpRight, Terminal } from "lucide-react";
+import Link from "next/link";
 
 export function Mcp() {
   return (
-    <section
-      id="mcp"
-      className="border-t border-border px-4 py-20 sm:py-28"
-    >
-      <div className="mx-auto max-w-6xl">
-        <div className="rounded-2xl border border-border bg-card px-6 py-12 sm:px-12">
-          <div className="grid gap-10 lg:grid-cols-2 lg:items-center lg:gap-16">
-            {/* Left: copy */}
-            <div>
-              <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
-                <TerminalSquare className="h-5 w-5 text-primary" />
-              </div>
-              <p className="mb-2 text-sm font-medium uppercase tracking-widest text-primary">
-                Built for developers
-              </p>
-              <h2 className="font-heading text-3xl font-bold tracking-tight sm:text-4xl">
-                Run it from Claude Code
-              </h2>
-              <p className="mt-4 text-muted-foreground">
-                SystemVitals ships a built-in MCP server that exposes the full
-                management surface to Claude Code. Create checks, wire up
-                notification routes, and manage alert channels — all from a
-                natural-language conversation, with no context switching.
-              </p>
-              <p className="mt-3 text-muted-foreground">
-                The same GraphQL API powering the web UI is available over any
-                ApiToken, so scripts, CI pipelines, and AI agents all use the
-                identical surface.
-              </p>
-            </div>
-
-            {/* Right: code block */}
-            <div>
-              <p className="mb-2 text-xs font-medium uppercase tracking-widest text-muted-foreground">
-                Example interaction
-              </p>
-              <div className="rounded-xl border border-border bg-muted p-6 font-mono text-sm">
-                {INTERACTION_LINES.map((line, idx) => (
-                  <p
-                    key={idx}
-                    className={
-                      line.type === "input"
-                        ? "text-muted-foreground"
-                        : "text-primary"
-                    }
-                  >
-                    {line.text}
-                  </p>
-                ))}
-              </div>
-            </div>
+    <section id="mcp" className="border-b bg-background">
+      <div className="mx-auto grid max-w-[1240px] items-center gap-10 px-5 py-16 sm:px-8 lg:grid-cols-2 lg:gap-20 lg:py-20">
+        <div>
+          <p className="mb-4 font-mono text-xs font-semibold tracking-widest text-primary uppercase">
+            AI agents · MCP
+          </p>
+          <h2 className="text-4xl leading-tight font-extrabold tracking-[-.045em]">
+            Ask your agent what went wrong
+          </h2>
+          <p className="mt-4 max-w-lg leading-relaxed text-muted-foreground">
+            Connect OpenAI Codex, Anthropic Claude Code, or Google Gemini CLI to SystemVitals. Ask what
+            failed, review recent events, or update a check without leaving your terminal.
+          </p>
+          <div className="mt-6 flex flex-wrap gap-5 text-sm font-bold text-primary">
+            <Link className="hover:underline" href="/agents">
+              Connect an agent
+            </Link>
+            <a
+              className="inline-flex items-center gap-1 hover:underline"
+              href="https://github.com/SystemVitals/systemvitals/tree/main/integrations/mcp"
+            >
+              MCP setup guide <ArrowUpRight className="size-4" aria-hidden />
+            </a>
+          </div>
+        </div>
+        <div className="rounded-2xl bg-[#102830] p-6 text-sm text-slate-100 shadow-lg sm:p-8">
+          <p className="mb-5 flex items-center gap-2 border-b border-white/15 pb-4 text-sm text-slate-300">
+            <Terminal className="size-4" aria-hidden /> Example session
+          </p>
+          <div className="space-y-4 font-mono leading-relaxed">
+            <p>
+              <span className="text-emerald-300">&gt; </span>Which checks are down?
+            </p>
+            <p className="text-emerald-300">list_down_checks() → get_check_evidence()</p>
+            <p>Checkout API has returned HTTP 503 for 4 minutes. The last successful response was at 09:12 UTC.</p>
+            <p>
+              <span className="text-emerald-300">&gt; </span>What should I check first?
+            </p>
+            <p>Check the application logs around 09:13 UTC for a restart or an unavailable dependency.</p>
           </div>
         </div>
       </div>

@@ -26,6 +26,7 @@ const SESSION_ONLY_OPERATIONS = new Set([
   'moveCheck',
   'organizationCheckAllowance',
   'accountOverview',
+  'accountDownChecks',
 ]);
 
 const ACCOUNT_TOKEN_OPERATIONS = new Set([
@@ -35,6 +36,7 @@ const ACCOUNT_TOKEN_OPERATIONS = new Set([
   'moveCheck',
   'organizationCheckAllowance',
   'accountOverview',
+  'accountDownChecks',
   'me',
   'projects',
   'mySubscription',

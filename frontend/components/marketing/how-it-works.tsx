@@ -1,58 +1,37 @@
-import { Fragment } from "react";
-import { Heartbeat } from "@/components/heartbeat";
-
 const STEPS = [
-  {
-    number: "01",
-    title: "Create a check",
-    body: "Add an HTTP/TCP/ping check, or grab a heartbeat ping URL for your job.",
-  },
-  {
-    number: "02",
-    title: "We watch the pulse",
-    body: "Passive heartbeats and active probes, evaluated against your interval + grace.",
-  },
-  {
-    number: "03",
-    title: "We notify on recovery",
-    body: "The moment something flatlines, selected channels receive DOWN. When it returns UP, they receive recovery.",
-  },
-] as const;
+  ["Create a check", "Give your website a name and enter its URL. Choose how often to check it."],
+  [
+    "Choose who gets alerts",
+    "Send failures to a team chat, an inbox, or a webhook. Include your own instructions for fixing the issue.",
+  ],
+  [
+    "We notify on recovery",
+    "When the check passes again, the same channels get a recovery alert. Review the outage in your overview.",
+  ],
+];
 
 export function HowItWorks() {
   return (
-    <section id="how-it-works" className="border-t border-border px-4 py-20 sm:py-28">
-      <div className="mx-auto max-w-6xl">
-        <div className="mb-12 text-center">
-          <p className="mb-2 text-sm font-medium uppercase tracking-widest text-primary">
-            Simple by design
-          </p>
-          <h2 className="font-heading text-3xl font-bold tracking-tight sm:text-4xl">
-            How it works
-          </h2>
-        </div>
-
-        <div className="flex flex-col items-center gap-0">
-          {STEPS.map((step, idx) => (
-            <Fragment key={step.number}>
-              <div className="flex w-full max-w-2xl flex-col items-center gap-3 text-center sm:flex-row sm:items-start sm:text-left">
-                <span className="font-heading text-5xl font-bold text-primary/20 sm:w-20 sm:shrink-0 sm:text-right">
-                  {step.number}
+    <section id="how-it-works" className="border-y bg-background">
+      <div className="mx-auto max-w-[1240px] px-5 py-16 sm:px-8 lg:py-20">
+        <h2 className="mb-10 text-4xl font-extrabold tracking-[-.045em]">How it works</h2>
+        <ol className="grid gap-8 md:grid-cols-3 lg:gap-14">
+          {STEPS.map(([title, body], index) => (
+            <li key={title}>
+              <div
+                aria-hidden
+                className="mb-4 flex items-center gap-4 font-mono text-sm font-medium text-primary"
+              >
+                <span className="grid size-9 place-items-center rounded-full bg-primary text-white">
+                  0{index + 1}
                 </span>
-                <div className="sm:pt-2">
-                  <p className="text-lg font-semibold">{step.title}</p>
-                  <p className="mt-1 text-muted-foreground">{step.body}</p>
-                </div>
+                <span className="flex-1 border-t border-dashed border-primary/35" />
               </div>
-              {idx < STEPS.length - 1 && (
-                <Heartbeat
-                  variant="divider"
-                  className="my-4 w-full max-w-2xl text-primary"
-                />
-              )}
-            </Fragment>
+              <h3 className="text-xl font-bold tracking-tight">{title}</h3>
+              <p className="mt-2 leading-relaxed text-muted-foreground">{body}</p>
+            </li>
           ))}
-        </div>
+        </ol>
       </div>
     </section>
   );

@@ -1,8 +1,9 @@
+import { CircleArrowDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const STYLES: Record<string, string> = {
   UP: "bg-success/10 text-success ring-success/20",
-  DOWN: "bg-destructive/10 text-destructive ring-destructive/20",
+  DOWN: "bg-destructive text-white ring-destructive",
   GRACE: "bg-warning/10 text-warning ring-warning/20",
   PAUSED: "bg-muted text-muted-foreground ring-border",
   NEW: "bg-primary/10 text-primary ring-primary/20",
@@ -34,9 +35,9 @@ export function StatusBadge({ status }: { status: keyof typeof STYLES | string }
       role="status"
       aria-label={label}
       title={STATUS_DESCRIPTIONS[status]}
-      className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset", cls)}
+      className={cn("inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-bold ring-1 ring-inset", cls)}
     >
-      <span className="h-1.5 w-1.5 rounded-full bg-current" />
+      {status === "DOWN" ? <CircleArrowDown className="size-3.5" aria-hidden /> : <span className="size-1.5 rounded-full bg-current" />}
       {label}
     </span>
   );

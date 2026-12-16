@@ -15,8 +15,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { ArrowLeft, Pause, Pencil, Play, Trash2 } from "lucide-react";
+import { ArrowLeft, CircleAlert, Copy, Pause, Pencil, Play, Trash2 } from "lucide-react";
 import { formatDateTime, formatRelativeTime, formatSpan } from "@/lib/format";
+import { agentPrompt } from "@/lib/incident-brief";
 import { CopyField } from "@/components/app/copy-field";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EventTimeline, type TimelineEvent } from "@/components/app/event-timeline";
@@ -249,6 +250,48 @@ function DetailRow({ label, children }: { label: string; children: React.ReactNo
   );
 }
 
+function OutageActions({ check }: { check: CheckDetailData }) {
+  const latest = check.events[0];
+  const reason = check.type === "HEARTBEAT"
+    ? "Missed heartbeat"
+    : latest?.status === "DOWN" && latest.statusCode
+      ? `Unexpected HTTP ${latest.statusCode}`
+      : "Probe failed";
+  // Only copy the check identifier. Targets, ping URLs, event data and user
+  // content stay out of the clipboard and are fetched with the agent's access.
+  const prompt = agentPrompt(check.id);
+  const [copyState, setCopyState] = useState<"idle" | "copied" | "manual">("idle");
+
+  async function copyPrompt() {
+    try {
+      await navigator.clipboard.writeText(prompt);
+      setCopyState("copied");
+    } catch {
+      setCopyState("manual");
+    }
+  }
+
+  return (
+    <section aria-label="Investigate outage" className="space-y-3 rounded-xl border border-destructive/25 bg-destructive/5 p-4 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <CircleAlert className="size-5 text-destructive" aria-hidden />
+          <strong className="text-destructive">{reason}</strong>
+          <a href="#events" className="font-medium underline underline-offset-2">View events</a>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <Link href={`/agents?check=${encodeURIComponent(check.id)}`} className="font-bold text-primary hover:underline">Investigate with AI</Link>
+          <Button variant="outline" size="sm" onClick={copyPrompt}>
+            <Copy aria-hidden />
+            <span aria-live="polite">{copyState === "copied" ? "Agent prompt copied" : "Copy agent prompt"}</span>
+          </Button>
+        </div>
+      </div>
+      {copyState === "manual" && <p role="status" className="select-all break-words">{prompt}</p>}
+    </section>
+  );
+}
+
 export function CheckDetail({
   check,
   loading,
@@ -375,10 +418,10 @@ export function CheckDetail({
 
       {check && (
         <>
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+          <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
             <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-3">
-                <h1 className="min-w-0 break-words font-heading text-2xl font-semibold tracking-tight">
+                <h1 className="min-w-0 break-words text-[1.75rem] leading-tight font-extrabold tracking-[-.04em] sm:text-[2rem]">
                   {check.name}
                 </h1>
                 <StatusBadge status={check.status} />
@@ -438,6 +481,7 @@ export function CheckDetail({
             </div>
           </div>
 
+          {check.status === "DOWN" && <OutageActions key={check.id} check={check} />}
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatTile
               label={
@@ -616,7 +660,7 @@ export function CheckDetail({
 
           <div className="space-y-3">
             <div className="flex items-baseline justify-between gap-2">
-              <h2 className="text-base font-medium">Recent events</h2>
+              <h2 id="events" className="text-base font-bold">Recent events</h2>
               {check.events.length > 0 && (
                 <span className="text-xs text-muted-foreground">
                   Showing {Math.min(visibleEvents, check.events.length)} of {check.events.length}
