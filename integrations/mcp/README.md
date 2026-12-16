@@ -6,8 +6,16 @@ Cursor, or other MCP clients. The local server runs over stdio. A separate
 
 ## Install
 
-Use Node.js 22 or later on the machine running the assistant. From a checkout
-of the version of SystemVitals you use, run the following in Bash.
+Use Node.js 22 or later on the machine running the assistant. Install the
+[compiled connector](https://github.com/SystemVitals/systemvitals/releases/tag/mcp-v0.1.0)
+from GitHub Releases.
+
+```bash
+npm install --global https://github.com/SystemVitals/systemvitals/releases/download/mcp-v0.1.0/systemvitals-mcp-0.1.0.tgz
+command -v systemvitals-mcp
+```
+
+For a self-hosted version, you can also build from a matching checkout.
 
 ```bash
 cd integrations/mcp
