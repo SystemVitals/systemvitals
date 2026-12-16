@@ -389,6 +389,8 @@ describe("ChannelsPage", () => {
         },
       ]);
 
+      // Complete the initial query before exercising a failed refetch.
+      await screen.findByText(/Channels are where your alerts go/);
       fireEvent.change(
         await screen.findByRole("textbox", { name: "Email address" }),
         { target: { value: "new@example.com" } }
@@ -398,9 +400,9 @@ describe("ChannelsPage", () => {
       expect(
         await screen.findByText(/Verification could not be sent/)
       ).toBeInTheDocument();
-      const newRow = screen
-        .getByText("new@example.com")
-        .closest<HTMLElement>("[data-channel-row]");
+      const newRow = (
+        await screen.findByText("new@example.com")
+      ).closest<HTMLElement>("[data-channel-row]");
       expect(newRow).not.toBeNull();
       expect(within(newRow!).getByText("Verification pending")).toBeInTheDocument();
 
