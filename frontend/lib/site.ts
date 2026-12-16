@@ -1,13 +1,14 @@
 export const SITE = {
   name: "SystemVitals",
-  tagline: "Know the moment your systems flatline.",
+  tagline: "Catch outages. Investigate with AI.",
   description:
-    "Uptime & cron-job monitoring: passive heartbeat dead-man's-switch, active HTTP/TCP/ping probing, per-check notification routing, and public status pages.",
+    "Monitor websites, APIs, servers and scheduled jobs. Get downtime and recovery alerts, share status pages, and investigate failures with Codex, Claude or Gemini through MCP.",
   // Absolute origin, used as Next's `metadataBase` so og:image / og:url resolve
   // to absolute URLs — social crawlers reject relative ones. Baked in at build
   // time (see frontend/Dockerfile), so it must be passed as a build arg.
   url: process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:9999",
   nav: [
+    { label: "AI agents", href: "/#mcp" },
     { label: "Features", href: "/#features" },
     { label: "How it works", href: "/#how-it-works" },
     { label: "Pricing", href: "/#pricing" },

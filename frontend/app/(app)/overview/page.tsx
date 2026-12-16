@@ -15,7 +15,7 @@ import {
 } from "@/lib/overview";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/app/page-header";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -226,18 +226,18 @@ function OverviewContent() {
         <Card>
           <CardContent className="space-y-3 text-sm">
             <p>You are not in any organization yet.</p>
-            <Button render={<Link href="/organizations" />} size="sm">
+            <Link href="/organizations" className={buttonVariants({size: "sm"})}>
               Create an organization
-            </Button>
+            </Link>
           </CardContent>
         </Card>
       ) : overview.checkCount === 0 ? (
         <Card>
           <CardContent className="space-y-3 text-sm">
             <p>No checks yet. Add one to start tracking uptime across organizations.</p>
-            <Button render={<Link href="/dashboard" />} size="sm">
+            <Link href="/dashboard" className={buttonVariants({size: "sm"})}>
               Go to the dashboard
-            </Button>
+            </Link>
           </CardContent>
         </Card>
       ) : (

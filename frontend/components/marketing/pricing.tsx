@@ -33,11 +33,11 @@ export function Pricing() {
     <section id="pricing" className="py-20 px-4">
       <div className="mx-auto max-w-5xl">
         <div className="text-center mb-8">
-          <h2 className="text-3xl font-bold tracking-tight sm:text-4xl mb-3">
-            Simple, transparent pricing
+          <h2 className="text-4xl font-extrabold tracking-[-.045em] mb-3">
+            Choose your check limit
           </h2>
           <p className="text-muted-foreground text-lg">
-            Monitor your systems — pick the plan that fits.
+            Start with five free checks. Upgrade for more checks or shorter intervals.
           </p>
         </div>
 
@@ -46,9 +46,10 @@ export function Pricing() {
           <div className="inline-flex items-center rounded-full border p-1 text-sm">
             <button
               type="button"
+              aria-pressed={!yearly}
               onClick={() => setInterval("month")}
               className={cn(
-                "rounded-full px-4 py-1.5 font-medium transition-colors",
+                "rounded-full px-3 py-1.5 font-medium transition-colors",
                 !yearly
                   ? "bg-primary text-primary-foreground"
                   : "text-muted-foreground hover:text-foreground"
@@ -58,9 +59,10 @@ export function Pricing() {
             </button>
             <button
               type="button"
+              aria-pressed={yearly}
               onClick={() => setInterval("year")}
               className={cn(
-                "rounded-full px-4 py-1.5 font-medium transition-colors flex items-center gap-2",
+                "rounded-full px-3 py-1.5 font-medium transition-colors flex items-center gap-2",
                 yearly
                   ? "bg-primary text-primary-foreground"
                   : "text-muted-foreground hover:text-foreground"
@@ -74,7 +76,7 @@ export function Pricing() {
           </div>
         </div>
 
-        <div className="grid gap-6 sm:grid-cols-3">
+        <div className="grid gap-6 md:grid-cols-3">
           {SITE.pricing.map((tier) => {
             const isFree = tier.plan === "SOLO";
             const displayPrice = yearly ? tier.yearlyPerMonth : tier.priceMonthly;
@@ -88,9 +90,9 @@ export function Pricing() {
               >
                 <CardHeader>
                   <div className="flex items-center justify-between gap-2">
-                    <CardTitle className="text-lg">{tier.tier}</CardTitle>
+                    <CardTitle className="text-xl">{tier.tier}</CardTitle>
                     {tier.highlighted && (
-                      <Badge variant="default">Most popular</Badge>
+                      <Badge variant="default">1 min checks</Badge>
                     )}
                   </div>
                   <div className="flex items-baseline gap-1 mt-2">

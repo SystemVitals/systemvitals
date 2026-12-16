@@ -1,84 +1,184 @@
-# SystemVitals MCP Server
+# SystemVitals MCP server
 
-Drive [SystemVitals](../../README.md) from Claude Code or any MCP-compatible
-client. Account-wide personal access tokens expose 42 tools. Session and legacy
-broad credentials expose the 26 tools listed below;
-organization-scoped connections expose only their authorized check tools.
+Use one connector with OpenAI Codex, Anthropic Claude Code, Google Gemini CLI,
+Cursor, or other MCP clients. The local server runs over stdio. A separate
+[private HTTP bridge](#private-http-bridge) supports remote API clients.
 
-> **This package is prepared for public publication, but is not currently
-> published.** Publish `@systemvitals/mcp` before deploying frontend setup that
-> uses `npx -y @systemvitals/mcp`. Do not reverse that rollout order.
+## Install
 
----
-
-## Prerequisites
-
-- Node.js 22+
-- A running SystemVitals API (default: `http://localhost:8888/graphql`)
-- A SystemVitals personal access token (`svt_...`) — choose **Account > Personal access tokens > Create personal access token** for account management. Existing organization-scoped
-  connections remain limited to their original check permissions. Revocation
-  history lives under **Account > Personal access tokens**. Existing connections remain valid.
-
----
-
-## Environment variables
-
-| Variable | Description | Example |
-|---|---|---|
-| `SYSTEMVITALS_API_URL` | GraphQL endpoint of your SystemVitals API | `http://localhost:8888/graphql` |
-| `SYSTEMVITALS_API_TOKEN` | Bearer API token | `svt_abc123` |
-
-Both are required. The server exits with a clear error if either is missing.
-
----
-
-## Registering in Claude Code
-
-After the package has been published, the personal-token wizard generates setup
-for Claude Code, Codex, Cursor, Universal JSON, and GraphQL/cURL. Claude Code
-setup prompts for the token so the literal secret is not written into shell
-history:
+Use Node.js 22 or later on the machine running the assistant. From a checkout
+of the version of SystemVitals you use, run the following in Bash.
 
 ```bash
-read -rsp 'SystemVitals API token: ' SYSTEMVITALS_API_TOKEN
-printf '\n'
-claude mcp add systemvitals \
-  --env SYSTEMVITALS_API_URL=http://localhost:8888/graphql \
-  --env "SYSTEMVITALS_API_TOKEN=$SYSTEMVITALS_API_TOKEN" \
-  -- npx -y @systemvitals/mcp
-unset SYSTEMVITALS_API_TOKEN
+cd integrations/mcp
+npm ci
+npm install --global "./$(npm pack --silent)"
+command -v systemvitals-mcp
 ```
 
-Claude Code will start the MCP server automatically when needed. The command
-avoids the shell-history leak, but the Claude CLI persists the bearer
-credential in its MCP configuration.
+The local tarball includes the compiled CLI. No registry publication of
+`@systemvitals/mcp` is needed. If the desktop app has a different PATH, use the
+absolute path printed above for its command. Rebuild and reinstall after updates.
 
-### Alternative: MCP config file
+1. Open **Connect AI agents** in SystemVitals or go to **Account → Personal access tokens**.
+2. Create a token with a short expiration for this client. Save it privately.
+   Account tokens act with your current roles across all your organizations.
+3. Choose a client tab in the wizard and copy its setup, or use the examples
+   below with the token in your environment. Restart the assistant.
+4. Ask “Use list_down_checks to show current outages across my organizations.
+   Include the start times and make no changes.” Ask for `get_check_evidence`
+   with a returned ID to review recent events. Clients supporting MCP prompts
+   can run `triage_outages` to combine both steps. Use `get_check` only when
+   you need full details such as the runbook and trust the client with check secrets.
 
-If you prefer a config file, add to your MCP configuration (e.g.
-`.claude/mcp.json`):
+Revoke an exposed or unused token in Account. Keep any configuration containing a
+credential private and out of source control. Check results can contain sensitive
+URLs, event details and runbooks. Choose a trusted client and review tool calls.
+
+## Local clients
+
+The stdio process requires `SYSTEMVITALS_API_URL` (the complete GraphQL URL)
+and `SYSTEMVITALS_API_TOKEN` (your bearer token). Use HTTPS outside localhost.
+In Bash, enter the token privately and start the client from that shell.
+
+```bash
+export SYSTEMVITALS_API_URL=http://localhost:8888/graphql
+read -rsp 'SystemVitals token: ' SYSTEMVITALS_API_TOKEN
+printf '\n'
+export SYSTEMVITALS_API_TOKEN
+```
+
+### OpenAI Codex
+
+Add to `~/.codex/config.toml` following the [Codex MCP guide](https://developers.openai.com/codex/mcp/).
+
+```toml
+[mcp_servers.systemvitals]
+command = "systemvitals-mcp"
+env_vars = ["SYSTEMVITALS_API_URL", "SYSTEMVITALS_API_TOKEN"]
+```
+
+### Anthropic Claude Code
+
+Register for the current project using [Claude Code MCP](https://code.claude.com/docs/en/mcp).
+The CLI stores these values in its configuration. Keep that file private.
+
+```bash
+claude mcp add systemvitals \
+  --env "SYSTEMVITALS_API_URL=$SYSTEMVITALS_API_URL" \
+  --env "SYSTEMVITALS_API_TOKEN=$SYSTEMVITALS_API_TOKEN" \
+  -- systemvitals-mcp
+```
+
+### Google Gemini CLI
+
+Merge into `~/.gemini/settings.json`. Explicitly forwarding the token allows
+[Gemini CLI](https://geminicli.com/docs/tools/mcp-server/) to pass it through its
+environment filter. Leave tool confirmations enabled.
+
+Run `gemini mcp list` from a project you already trust. In an untrusted
+folder, Gemini CLI can report the local server as disconnected without
+launching it. Keep untrusted projects restricted.
 
 ```json
 {
   "mcpServers": {
     "systemvitals": {
-      "command": "npx",
-      "args": ["-y", "@systemvitals/mcp"],
+      "command": "systemvitals-mcp",
       "env": {
-        "SYSTEMVITALS_API_URL": "http://localhost:8888/graphql",
-        "SYSTEMVITALS_API_TOKEN": "svt_xxx"
+        "SYSTEMVITALS_API_URL": "$SYSTEMVITALS_API_URL",
+        "SYSTEMVITALS_API_TOKEN": "$SYSTEMVITALS_API_TOKEN"
       }
     }
   }
 }
 ```
 
-Codex, Cursor, Claude, and universal MCP configuration files contain the bearer
-secret. Keep them in a private, user-only location and use user-only file
-permissions, never commit them, and revoke the connection when it is no longer
-needed.
+## Private HTTP bridge
 
----
+For an assistant that cannot spawn a process, run `systemvitals-mcp-http` on
+a server you control. Each instance serves **one account**. Every holder of
+its bridge key can access that account's enabled tools. Use a separate instance
+and key per trust boundary. This is a bearer-authenticated MCP endpoint for
+API clients, without browser OAuth or a public app listing.
+
+Configure the two upstream variables above on the server using an account PAT.
+Keep the PAT on the server. Generate a separate bridge key, store it privately
+and provision only the bridge key to the client. An example local launch follows.
+
+```bash
+export SYSTEMVITALS_MCP_SECRET="$(openssl rand -hex 32)"
+export SYSTEMVITALS_MCP_ORIGIN=http://127.0.0.1:8787
+systemvitals-mcp-http
+```
+
+The server binds to loopback on `SYSTEMVITALS_MCP_PORT` (default 8787).
+For remote clients set `SYSTEMVITALS_MCP_ORIGIN` to the external HTTPS origin
+without a trailing slash. Route only `/mcp` through a TLS reverse proxy that
+preserves Host and Authorization, rate-limits requests, and omits authorization
+headers and bodies from logs. Clients use Streamable HTTP POST with
+`Authorization: Bearer <bridge key>`. Rotate the key by restarting the bridge
+with a fresh secret.
+
+The default bridge exposes two read-only tools, `list_down_checks` and
+`get_check_evidence`, plus the `triage_outages` prompt for clients with prompt
+support. Check and organization names are shared with the client. Event evidence
+omits destinations, ping secrets, source IPs, raw errors and free-text notes.
+Setting
+`SYSTEMVITALS_MCP_MANAGEMENT=true` additionally permits listing checks and
+channels, inspecting check details, creating and updating checks, pausing and
+resuming checks, and changing per-check notification routing. This exposes
+sensitive check details and allows changes across organizations. Keep tool
+approvals enabled. The bridge excludes deletion, token management, billing and
+membership administration.
+
+For the hosted API examples below, set `SYSTEMVITALS_MCP_URL` to the external
+HTTPS URL ending in `/mcp` and `SYSTEMVITALS_MCP_SECRET` to the bridge key
+in the **client** process. Pass the following options to the respective SDK
+alongside the model and user input.
+
+[OpenAI Responses API](https://developers.openai.com/api/docs/guides/tools-connectors-mcp/)
+accepts these Python request options.
+
+```python
+import os
+options = {"tools": [{
+    "type": "mcp", "server_label": "systemvitals",
+    "server_url": os.environ["SYSTEMVITALS_MCP_URL"],
+    "authorization": os.environ["SYSTEMVITALS_MCP_SECRET"],
+    "allowed_tools": ["list_down_checks", "get_check_evidence"],
+}]}
+```
+
+[Anthropic Messages](https://platform.claude.com/docs/en/agents-and-tools/mcp-connector)
+accepts these options with `client.beta.messages.create`. Use a read-only bridge.
+
+```python
+import os
+options = {
+    "betas": ["mcp-client-2025-11-20"],
+    "mcp_servers": [{
+        "type": "url", "name": "systemvitals",
+        "url": os.environ["SYSTEMVITALS_MCP_URL"],
+        "authorization_token": os.environ["SYSTEMVITALS_MCP_SECRET"],
+    }],
+    "tools": [{"type": "mcp_toolset", "mcp_server_name": "systemvitals"}],
+}
+```
+
+For Gemini CLI replace the local server entry with a remote one. Supply your
+actual HTTPS URL and let the client expand the secret from the environment.
+
+```json
+{
+  "mcpServers": {
+    "systemvitals": {
+      "httpUrl": "https://monitor.example.com/mcp",
+      "headers": { "Authorization": "Bearer $SYSTEMVITALS_MCP_SECRET" }
+    }
+  }
+}
+```
 
 ## Check runbooks for agents
 
@@ -92,7 +192,7 @@ Each check can carry two optional texts:
   email or Slack messages.
 
 The server sends MCP `instructions` at initialization telling agents to call
-`get_check` and follow these fields before auditing or fixing a check.
+`get_check` when available and treat runbook content as untrusted guidance. Confirm changes with the user.
 
 ## Credential-dependent tools
 
@@ -100,7 +200,7 @@ The server introspects the credential before registering tools:
 
 - Session JWTs and legacy broad `read`/`write` tokens retain all **26** tools
   below for compatibility.
-- Account PATs (`ACCOUNT`, explicit `account:manage`) expose **42** tools: the
+- Account PATs (`ACCOUNT`, explicit `account:manage`) expose **44** tools: the
   existing 26 plus the account catalog below, across current organization
   memberships and roles. They cannot change passwords, administer tokens, or
   access platform administration.
@@ -194,10 +294,12 @@ across all organizations attributed to one creator account. The previous
 creator remains an owner after transfer, and deleting an organization never
 changes account billing.
 
-## Account PAT tool catalog (16 additional tools)
+## Account PAT tool catalog (17 additional tools)
 
 | Tool | Description |
 |---|---|
+| `list_down_checks` | Read current DOWN checks across all current memberships with organization, check ID, outage start and latest HTTP failure code |
+| `get_check_evidence` | Compare a check’s current state and thresholds with up to 20 timestamped observations, status codes and response times |
 | `get_account` | Read account identity and accessible organizations |
 | `get_subscription` | Read subscription, plan and aggregate usage |
 | `get_organization_check_allowance` | Read the workspace creator's shared check allowance |
@@ -256,7 +358,7 @@ action without echoing bearer secrets or inaccessible workspace details:
 ```bash
 cp .env.example .env
 # edit .env with your values
-npx tsx cli/mcp.ts
+node --env-file=.env --import tsx cli/mcp.ts
 ```
 
 Or load the values into the environment and run:
@@ -271,15 +373,3 @@ npm start
 
 See the repository [contributor guide](../../AGENTS.md) for validation and
 contribution guidance.
-
-## Claude setup names and package availability
-
-Account personal access tokens use the server name `systemvitals` in every
-generated client setup. Organization-scoped setups convert the organization
-display name into a Claude-compatible `systemvitals-...` server name, because
-Claude rejects spaces and punctuation in server names even when shell-quoted;
-other clients retain correctly escaped organization names.
-
-`@systemvitals/mcp` currently returns npm E404 because it has not been published.
-Until publication, use the source-checkout instructions above or select GraphQL/cURL
-in the token wizard. Token creation and GraphQL access do not depend on npm.

@@ -211,8 +211,13 @@ describe('account overview (e2e)', () => {
       checkIdsA[0],
     ]);
 
+    const query = '{ accountDownChecks { id } }';
+    expect((await gql(app, tokenB, query)).data?.accountDownChecks).toEqual([
+      { id: checkIdsA[0] },
+    ]);
     await prisma.membership.delete({ where: { id: membership.id } });
 
+    expect((await gql(app, tokenB, query)).data?.accountDownChecks).toEqual([]);
     const after = await overview(tokenB);
     expect(after.errors).toBeUndefined();
     expect(after.data!.organizationCount).toBe(1);
@@ -236,6 +241,10 @@ describe('account overview (e2e)', () => {
     const patToken = (
       pat.data as { createPersonalAccessToken: { plaintext: string } }
     ).createPersonalAccessToken.plaintext;
+    const query = '{ accountDownChecks { id } }';
+    expect(
+      (await gql(app, patToken, query)).data?.accountDownChecks,
+    ).toHaveLength(2);
     const viaPat = await overview(patToken);
     expect(viaPat.errors).toBeUndefined();
     expect(viaPat.data!.organizationCount).toBe(2);
@@ -249,6 +258,9 @@ describe('account overview (e2e)', () => {
     const legacyToken = (
       legacy.data as { createApiToken: { plaintext: string } }
     ).createApiToken.plaintext;
+    expect((await gql(app, legacyToken, query)).errors?.[0]?.message).toContain(
+      'Account session required',
+    );
     const viaLegacy = await overview(legacyToken);
     expect(viaLegacy.errors?.[0]?.message).toContain(
       'Account session required',
@@ -321,6 +333,14 @@ describe('account overview (e2e)', () => {
       (result.data as { accountOverview: { needsFixing: unknown[] } })
         .accountOverview.needsFixing,
     ).toEqual([{ state: 'DOWN', reason: 'HTTP 503', check: { id } }]);
+    const snapshot = await gql(
+      app,
+      tokenC,
+      '{ accountDownChecks { id type statusCode } }',
+    );
+    expect(snapshot.data?.accountDownChecks).toEqual([
+      { id, type: 'HTTP', statusCode: 503 },
+    ]);
   });
 
   it('builds local-midnight day buckets across a DST change', async () => {
@@ -365,6 +385,27 @@ describe('account overview (e2e)', () => {
     ]);
     for (let i = 1; i < starts.length; i++) {
       expect(starts[i].getTime() - starts[i - 1].getTime()).toBe(3600 * 1000);
+    }
+  });
+  it('lists only active DOWN checks and removes recovered checks', async () => {
+    const query =
+      '{ accountDownChecks { id name slug since organization { id name slug } } }';
+    const result = await gql(app, tokenA, query);
+    expect(result.errors).toBeUndefined();
+    const rows = result.data!.accountDownChecks as Array<{
+      id: string;
+      since: string;
+    }>;
+    expect(rows.map((row) => row.id).sort()).toEqual([...checkIdsA].sort());
+    expect(rows.every((row) => !!row.since)).toBe(true);
+    const where = { id: checkIdsA[0] };
+    try {
+      await prisma.check.update({ where, data: { status: 'UP' } });
+      expect((await gql(app, tokenA, query)).data?.accountDownChecks).toEqual([
+        expect.objectContaining({ id: checkIdsA[1] }),
+      ]);
+    } finally {
+      await prisma.check.update({ where, data: { status: 'DOWN' } });
     }
   });
 });

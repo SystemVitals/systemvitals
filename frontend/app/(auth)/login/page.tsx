@@ -26,7 +26,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Wordmark } from "@/components/brand/wordmark";
-import { Heartbeat } from "@/components/heartbeat";
+
 import { GoogleSignInButton } from "@/components/auth/google-sign-in-button";
 import { cn } from "@/lib/utils";
 import { safeNext } from "@/lib/safe-next";
@@ -116,7 +116,7 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-muted/30">
+    <div className="sv-grid flex min-h-dvh items-center justify-center bg-[#eef8f7] p-4">
       <Suspense fallback={null}>
         <SearchParamsHandler
           setErrorMessage={setErrorMessage}
@@ -124,25 +124,21 @@ export default function LoginPage() {
         />
       </Suspense>
 
-      <Card className="w-full max-w-sm border-border bg-card shadow-sm">
-        <CardHeader className="items-center gap-4 pb-2">
+      <Card className="w-full max-w-md rounded-2xl shadow-[0_16px_56px_#133e4614] sm:[--card-spacing:--spacing(8)]">
+        <CardHeader className="justify-items-center gap-6 pb-0">
           <Wordmark className="text-foreground" />
-          <Heartbeat
-            variant="divider"
-            className="text-primary/40 w-full"
-          />
           <div className="text-center space-y-1 pt-1">
-            <h1 className="font-heading text-xl font-semibold tracking-tight text-foreground">
+            <h1 className="font-heading text-3xl font-extrabold tracking-[-.04em] text-foreground">
               Sign in
             </h1>
             <p className="text-sm text-muted-foreground">
-              Enter your credentials to access your dashboard
+              Sign in to view checks, outages, and alerts.
             </p>
           </div>
         </CardHeader>
 
         <form onSubmit={handleSubmit}>
-          <CardContent className="space-y-4 pt-4">
+          <CardContent className="space-y-5">
             <div className="space-y-2">
               <Label htmlFor="email" className="text-foreground">
                 Email
@@ -155,7 +151,7 @@ export default function LoginPage() {
                 onChange={(e) => setEmail(e.target.value)}
                 required
                 autoComplete="email"
-                className="bg-background border-border"
+                className="h-11 bg-card"
               />
             </div>
             <div className="space-y-2">
@@ -169,7 +165,7 @@ export default function LoginPage() {
                 onChange={(e) => setPassword(e.target.value)}
                 required
                 autoComplete="current-password"
-                className="bg-background border-border"
+                className="h-11 bg-card"
               />
             </div>
           </CardContent>
@@ -177,7 +173,7 @@ export default function LoginPage() {
           <CardFooter className="flex flex-col gap-3 border-t-0 bg-transparent pt-(--card-spacing) pb-(--card-spacing)">
             <Button
               type="submit"
-              className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
+              className="h-11 w-full"
               disabled={loading}
             >
               {loading ? "Signing in…" : "Sign in"}

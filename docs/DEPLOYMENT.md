@@ -93,9 +93,9 @@ protected external environment source.
 
 Deploy the API's `createPersonalAccessToken`, `ACCOUNT` credential discovery and
 GraphQL billing-link operations before deploying the account-token frontend.
-Publish the updated `@systemvitals/mcp` package before exposing its `npx` setup;
-the package is currently prepared for publication but unpublished. Source-checkout
-MCP and direct GraphQL access do not depend on publication. This feature reuses
+Deploy `accountDownChecks` before the new header and agent tool.
+The [MCP installation guide](../integrations/mcp/README.md#install) uses a local
+tarball. The optional private HTTP bridge is a separate loopback process. This feature reuses
 existing token storage and requires no database migration or worker change.
 Older API versions reject account PATs instead of treating them as legacy broad
 tokens; existing scoped and legacy tokens remain compatible with the new API.

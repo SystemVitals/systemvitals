@@ -1,13 +1,11 @@
 import type { Metadata } from "next";
-import { Space_Grotesk, Inter, JetBrains_Mono } from "next/font/google";
+import "@fontsource-variable/manrope";
+import "@fontsource-variable/dm-sans";
+import "@fontsource-variable/jetbrains-mono";
 import "./globals.css";
 import { AuthProvider } from "@/lib/auth-context";
 import { SITE } from "@/lib/site";
 import { ApolloClientProvider } from "@/app/apollo-provider";
-
-const fontHeading = Space_Grotesk({ variable: "--font-heading", subsets: ["latin"], display: "swap" });
-const fontSans = Inter({ variable: "--font-sans", subsets: ["latin"], display: "swap" });
-const fontMono = JetBrains_Mono({ variable: "--font-mono", subsets: ["latin"], display: "swap" });
 
 const HOME_TITLE = `${SITE.name} — ${SITE.tagline}`;
 
@@ -42,7 +40,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html
       lang="en"
-      className={`${fontHeading.variable} ${fontSans.variable} ${fontMono.variable} h-full antialiased`}
+      data-scroll-behavior="smooth"
+      className="h-full antialiased"
     >
       <body className="min-h-full flex flex-col font-sans">
         <ApolloClientProvider>

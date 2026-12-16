@@ -29,8 +29,8 @@ function Tile({
     <Card size="sm" className={className}>
       <CardContent className="space-y-1">
         <p className="text-sm text-muted-foreground">{label}</p>
-        <p className="font-heading text-2xl font-semibold tabular-nums">{value}</p>
-        <p className="text-sm text-muted-foreground">{children}</p>
+        <p className="font-heading text-2xl font-bold tracking-tight tabular-nums">{value}</p>
+        <p className="text-xs break-words text-muted-foreground">{children}</p>
       </CardContent>
     </Card>
   );

@@ -102,6 +102,8 @@ export function makeGql(apiUrl: string, token: string): Gql {
     try {
       const res = await fetch(apiUrl, {
         method: "POST",
+        redirect: "error",
+        signal: AbortSignal.timeout(30_000),
         headers: {
           "content-type": "application/json",
           authorization: `Bearer ${token}`,

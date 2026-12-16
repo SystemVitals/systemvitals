@@ -18,6 +18,12 @@ Copy `.env.example` to `.env.local` and set `NEXT_PUBLIC_API_URL` to point at th
 
 ## Agent credentials
 
+The Pulse interface uses teal actions, ink panels and red DOWN indicators.
+The `/agents` workspace uses the current outage list and validates `?check=`
+against it. The selected client opens the existing token wizard with that
+client preselected. Users can also copy a read-only MCP prompt or a snapshot
+with names and identifiers omitted. See `lib/incident-brief.ts`.
+
 Account > Personal access tokens creates and revokes account-wide personal access
 tokens. The shared token wizard uses a GraphQL mutation with Apollo's
 `no-cache` policy, asks only for a required name and an expiration, displays the
@@ -31,16 +37,22 @@ Account tokens manage product resources across current organization permissions
 and obtain hosted billing links. Password and token administration stay with the
 login session. The organization Connect agent buttons and separate navigation entry are
 retired; the old URL redirects to `/account#personal-access-tokens`. Existing
-scoped credentials remain available in account-wide history for revocation. Deploy API support and publish the updated MCP package before rolling out
-the account wizard's `npx` setup; source-checkout MCP and GraphQL access work without
-package publication.
+scoped credentials remain available in account-wide history for revocation. The wizard uses the locally
+[installed MCP executable](../integrations/mcp/README.md#install) for Codex,
+Claude Code, Gemini CLI, Cursor and universal JSON. Gemini reads the token from
+the environment. Copying that setup alone does not save the one-time secret.
 
 ## App shell and UI conventions
 
 - The sidebar always names the current organization ("Workspace") and groups
-  navigation by scope: All organizations (overview), Monitoring (dashboard, channels, status pages),
+  navigation by scope: All organizations (overview, AI agents), Monitoring (dashboard, channels, status pages),
   Organization (members, organizations), and Personal (billing, account). The
   mobile drawer reuses the same sections and organization switcher.
+- One shared `accountDownChecks` poll feeds the outage menu, organization badges,
+  AI workspace and tab icon. It runs every 15 seconds in visible tabs, requests
+  a 60-second interval in the background, and refreshes on return. Browsers may
+  suspend background tabs. A failed refresh shows an unavailable state with a
+  retry button. The temporary 1–99 or 99+ icon clears on recovery, error or sign-out.
 - `/overview` is account-wide and ignores the organization switcher. It runs
   the `accountOverview` query, polls while the tab is visible, and keeps the
   range in `?range=` (`24h`, `7d`, `30d`, `90d`, default `30d`). Charts and
@@ -64,7 +76,7 @@ package publication.
   and `formatRelativeTime` ("5 minutes ago", "in 30 days"); pair relative times
   with an absolute `title`.
 - The dashboard sorts checks by severity (down, late, waiting, up, paused),
-  offers status filters, and adds search at six or more checks. Check pages
+  offers status filters, and offers search for any nonempty list. Check pages
   provide pause/resume and a confirmed delete.
 - Check pages show the optional "How to fix" description and agent
   instructions in their own cards; both are edited in the edit-check dialog

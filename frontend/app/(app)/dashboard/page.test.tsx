@@ -835,6 +835,11 @@ describe("DashboardPage", () => {
       "Worker",
     ]);
     expect(screen.getByText("2 of 4 checks need attention")).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Set up alerts" })).toHaveAttribute("href", "/channels");
+    expect(screen.getByRole("link", { name: "Investigate with AI" })).toHaveAttribute(
+      "href",
+      "/agents?check=billing",
+    );
     expect(screen.getAllByText("Every 1 min")).toHaveLength(4);
     expect(screen.getByText("https://api.example.com/health")).toBeInTheDocument();
 

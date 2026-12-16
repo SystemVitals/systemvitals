@@ -55,6 +55,7 @@ const RESERVED_ORG_SLUGS = new Set([
   // live routes
   'account',
   'admin',
+  'agents',
   'api',
   'auth',
   'billing',
@@ -65,6 +66,7 @@ const RESERVED_ORG_SLUGS = new Set([
   'login',
   'opengraph-image',
   'organizations',
+  'overview',
   'privacy',
   'signup',
   'status',

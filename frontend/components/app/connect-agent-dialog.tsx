@@ -64,6 +64,12 @@ const CLIENTS: {
       "This config file contains the bearer secret. Use user-only permissions, keep it private, never commit it, and revoke the token when no longer needed.",
   },
   {
+    value: "gemini",
+    label: "Gemini CLI",
+    instruction: "Merge this into ~/.gemini/settings.json. Set SYSTEMVITALS_API_TOKEN in your environment before starting Gemini CLI.",
+    note: "Gemini reads the token from your environment. Keep the token private and leave tool confirmations enabled.",
+  },
+  {
     value: "cursor",
     label: "Cursor",
     instruction: "Add this to ~/.cursor/mcp.json.",
@@ -130,6 +136,7 @@ function StepHeading({ step, title, optional }: { step: number; title: string; o
 
 type ConnectionProps = {
   secondary?: boolean;
+  preferredClient?: AgentClient;
   onCreated?: () => void;
   onReviewConnections?: () => void;
 } & (
@@ -152,6 +159,7 @@ export function ConnectAgentDialog({
   onCreated,
   onReviewConnections,
   secondary = false,
+  preferredClient,
 }: ConnectionProps) {
   const isAccount = scope === "account";
   const router = useRouter();
@@ -363,8 +371,8 @@ export function ConnectAgentDialog({
 
   function handleOpenChange(nextOpen: boolean) {
     if (nextOpen) {
-      setClient("claude-code");
-      setName("");
+      setClient(preferredClient ?? "claude-code");
+      setName(preferredClient ? CLIENT_LABELS[preferredClient] : "");
       setExpiration(isAccount ? "30" : "never");
       setCustomDays("");
       setCreated(null);
@@ -518,7 +526,7 @@ export function ConnectAgentDialog({
   }
 
   const testPrompt = isAccount
-    ? "List my organizations and show my account subscription and usage."
+    ? "Use list_down_checks to show what’s down across my organizations and when each outage started. Don’t change anything."
     : TEST_PROMPT;
   const clientName =
     client === "universal" ? "your MCP client" : CLIENT_LABELS[client];
@@ -539,7 +547,7 @@ export function ConnectAgentDialog({
         onClick={() => handleOpenChange(true)}
       >
         <Plus className="mr-1 size-4" />
-        {isAccount ? 'Create personal access token' : 'Connect agent'}
+        {preferredClient ? `Connect ${CLIENT_LABELS[preferredClient]}` : isAccount ? 'Create personal access token' : 'Connect agent'}
       </Button>
 
       <Dialog
@@ -724,7 +732,7 @@ export function ConnectAgentDialog({
                     <StepHeading step={2} title="Connect your agent" optional />
                   </div>
                   <p className="text-sm text-muted-foreground">
-                    Choose the agent or tool that will use this token to get ready-to-paste setup.
+                    Choose a client for setup instructions.
                   </p>
                   <Tabs.Root
                     value={client}
@@ -732,7 +740,7 @@ export function ConnectAgentDialog({
                   >
                     <Tabs.List
                       aria-label="Agent client configuration"
-                      className="flex gap-1 overflow-x-auto border-b"
+                      className="flex flex-wrap gap-1 border-b"
                     >
                       {CLIENTS.map((item) => (
                         <Tabs.Tab
@@ -750,6 +758,11 @@ export function ConnectAgentDialog({
                         value={item.value}
                         className="space-y-2 pt-3 outline-none"
                       >
+                        {item.value !== "graphql" && (
+                          <p className="rounded-lg bg-accent p-3 text-sm text-accent-foreground">
+                            First, <a className="font-semibold underline" href="https://github.com/SystemVitals/systemvitals/tree/main/integrations/mcp#install" target="_blank" rel="noreferrer">install the MCP server</a> so your client can run <code>systemvitals-mcp</code>.
+                          </p>
+                        )}
                         <p className="text-sm">{item.instruction}</p>
                         <div className="relative">
                           <pre className="max-h-56 overflow-auto rounded-lg bg-muted p-3 pr-28 font-mono text-xs whitespace-pre-wrap break-all">
@@ -783,7 +796,7 @@ export function ConnectAgentDialog({
                       <StepHeading step={3} title={`Try it in ${clientName}`} optional />
                     </div>
                     <p className="text-sm text-muted-foreground">
-                      Start a new {clientName} session and ask:
+                      Try this prompt in a new {clientName} session.
                     </p>
                     <p className="rounded-lg border bg-muted/40 px-3 py-2 font-mono text-sm">{testPrompt}</p>
                   </section>

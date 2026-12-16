@@ -156,6 +156,23 @@ describe("CheckDetail", () => {
     orgContext.orgs = ORGS;
   });
 
+  it("copies an outage prompt using only the check ID and no credentials or user text", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { clipboard: { writeText } }));
+    try {
+      renderDetail({ check: { ...CHECK_DATA, status: "DOWN", description: "private note" } });
+      fireEvent.click(screen.getByRole("button", { name: "Copy agent prompt" }));
+      expect(await screen.findByText("Agent prompt copied")).toBeInTheDocument();
+      const prompt = writeText.mock.calls[0][0];
+      expect(prompt).toContain('get_check_evidence with id "c1"');
+      expect(screen.getByRole("link", { name: "Investigate with AI" })).toHaveAttribute("href", "/agents?check=c1");
+      expect(prompt).not.toMatch(/private note|abc123|Nightly backup/);
+      expect(screen.getByRole("link", { name: "View events" })).toHaveAttribute("href", "#events");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("loads canonical organization identity on the direct route and preserves the legacy tuple", () => {
     expect(print(CHECK)).toContain("organizationId");
     expect(print(CHECK)).not.toContain("projectId");

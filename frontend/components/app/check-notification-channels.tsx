@@ -225,7 +225,12 @@ function StatefulCheckNotificationChannels({
     });
   }, [notificationChannelIds]);
 
+  const compact = variant === "compact";
   const activeChannels = channels.filter((channel) => channel.enabled);
+  const channelTypes = new Map<string, number>();
+  for (const { type } of activeChannels) {
+    channelTypes.set(type, (channelTypes.get(type) ?? 0) + 1);
+  }
   const hasSelectedActiveChannel = activeChannels.some((channel) =>
     selectedIds.has(channel.id),
   );
@@ -311,16 +316,16 @@ function StatefulCheckNotificationChannels({
     <>
       <section
         data-variant={variant}
-        className="w-full overflow-hidden rounded-lg border border-border/70 bg-background"
+        className={cn("w-full min-w-0", !compact && "overflow-hidden rounded-xl border bg-card")}
       >
         <div
           className={cn(
             "flex items-center justify-between border-b border-border/60 bg-muted/20",
-            variant === "compact" ? "px-3 py-2" : "px-4 py-3",
+            compact ? "border-0 bg-transparent pb-0.5" : "px-4 py-3",
           )}
         >
-          <h3 className="text-sm font-medium text-foreground">Notifications</h3>
-          <span className="font-mono text-[10px] font-medium tracking-[0.12em] text-muted-foreground">
+          <h3 className={compact ? "text-xs font-semibold text-muted-foreground" : "text-sm font-medium text-foreground"}>Notifications</h3>
+          <span className={compact ? "sr-only" : "font-mono text-[10px] font-medium tracking-[0.12em] text-muted-foreground"}>
             DOWN + RECOVERY
           </span>
         </div>
@@ -329,7 +334,7 @@ function StatefulCheckNotificationChannels({
           <div
             className={cn(
               "text-sm text-muted-foreground",
-              variant === "compact" ? "px-3 py-3" : "px-4 py-4",
+              compact ? "text-xs" : "px-4 py-4",
             )}
           >
             No active notification channels
@@ -344,26 +349,27 @@ function StatefulCheckNotificationChannels({
                   <div
                     key={channel.id}
                     data-slot="channel-row"
+                    title={summary}
                     className={cn(
                       "flex items-center gap-3",
-                      variant === "compact" ? "px-3 py-2" : "px-4 py-3",
+                      compact ? "gap-2 py-2 pr-3" : "px-4 py-3",
                     )}
                   >
-                    <div className="flex size-7 shrink-0 items-center justify-center rounded-md border border-border/70 bg-muted/35">
+                    <div className={cn("flex shrink-0 items-center justify-center", !compact && "size-7 rounded-md border bg-muted/35")}>
                       <Icon
                         aria-hidden="true"
                         className="size-3.5 text-muted-foreground"
                       />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="text-sm font-medium leading-5 text-foreground">
+                      <div className="truncate text-sm font-medium leading-5 text-foreground">
                         {label}
                       </div>
-                      <div className="truncate text-xs leading-4 text-muted-foreground">
+                      <div className={cn("truncate text-xs leading-4 text-muted-foreground", compact && channelTypes.get(channel.type) === 1 && "sr-only")}>
                         {summary}
                       </div>
                     </div>
-                    <div className="flex min-w-19 items-center justify-end gap-2">
+                    <div className="flex items-center justify-end gap-2">
                       {pending ? (
                         <span
                           role="status"

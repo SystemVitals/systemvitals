@@ -33,6 +33,19 @@ export class OverviewOrganization {
   @Field() slug!: string;
 }
 
+/** Compact snapshot for navigation and agents, without check secrets. */
+@ObjectType()
+export class DownCheck {
+  @Field(() => ID) id!: string;
+  @Field() name!: string;
+  @Field() slug!: string;
+  @Field() type!: string;
+  @Field(() => Int, { nullable: true })
+  statusCode!: number | null;
+  @Field(() => OverviewOrganization) organization!: OverviewOrganization;
+  @Field(() => Date, { nullable: true }) since!: Date | null;
+}
+
 @ObjectType()
 export class BrokenCheck {
   @Field(() => CheckModel) check!: CheckModel;

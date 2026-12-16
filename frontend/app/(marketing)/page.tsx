@@ -12,11 +12,11 @@ export default function LandingPage() {
     <>
       <Hero />
       <CapabilityBar />
+      <Mcp />
       <FeatureGrid />
       <HowItWorks />
       <NotificationRouting />
       <StatusShowcase />
-      <Mcp />
       <Pricing />
     </>
   );

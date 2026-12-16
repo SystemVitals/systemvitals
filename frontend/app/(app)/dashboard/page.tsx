@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useQuery, useMutation } from "@apollo/client/react";
 import { useAuth } from "@/lib/auth-context";
 import { useOrg } from "@/lib/org-context";
+import { failureLabel, useDownChecks } from "@/lib/down-checks";
 import {
   CHANNELS,
   CHECKS,
@@ -13,7 +14,7 @@ import {
   CREATE_ACTIVE_CHECK,
 } from "@/lib/queries";
 import { StatusBadge } from "@/components/status-badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -33,13 +34,16 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
+  ChevronRight,
   CircleGauge,
+  Activity,
   Clock,
   Plus,
   Pause,
   Play,
   Search,
   SearchX,
+  Sparkles,
 } from "lucide-react";
 import { DurationSliderField } from "@/components/app/duration-slider-field";
 import { usePollWhenVisible } from "@/lib/use-poll-when-visible";
@@ -110,7 +114,7 @@ const STATUS_DOT: Record<CheckStatus, string> = {
   PAUSED: "bg-muted-foreground/60",
 };
 
-const SEARCH_THRESHOLD = 6;
+
 
 function scheduleSummary(check: CheckItem): string {
   if (check.type === "HEARTBEAT") {
@@ -145,7 +149,7 @@ function StatusFilterBar({
   onChange: (value: StatusFilter) => void;
 }) {
   return (
-    <div role="group" aria-label="Filter checks by status" className="flex flex-wrap gap-2">
+    <div role="group" aria-label="Filter checks by status" className="flex flex-wrap gap-1.5 sm:gap-2">
       {STATUS_FILTERS.filter((filter) => filter === "ALL" || counts[filter] > 0).map(
         (filter) => {
           const count = filter === "ALL" ? total : counts[filter];
@@ -158,16 +162,16 @@ function StatusFilterBar({
               aria-pressed={selected}
               onClick={() => onChange(selected && filter !== "ALL" ? "ALL" : filter)}
               className={cn(
-                "inline-flex h-8 items-center gap-2 rounded-full border px-3 text-sm font-medium transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                selected && "border-primary/40 bg-primary/10 text-primary hover:bg-primary/15",
-                !selected && filter === "DOWN" && "border-destructive/30 text-destructive",
+                "inline-flex h-10 items-center gap-1.5 rounded-lg border bg-card px-2 text-xs font-semibold sm:gap-2 sm:px-3 sm:text-sm transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                selected && "border-primary bg-primary text-white hover:bg-primary/90",
+                filter === "DOWN" && (selected ? "border-destructive bg-destructive hover:bg-destructive/90" : "border-destructive/30 bg-destructive/5 text-destructive"),
               )}
             >
               {filter !== "ALL" && (
-                <span aria-hidden="true" className={cn("size-2 rounded-full", STATUS_DOT[filter])} />
+                <span aria-hidden="true" className={cn("hidden size-2 rounded-full sm:block", selected ? "bg-white" : STATUS_DOT[filter])} />
               )}
               {label}
-              <span className="tabular-nums text-xs opacity-70">{count}</span>
+              <span className="tabular-nums text-xs">{count}</span>
             </button>
           );
         },
@@ -188,10 +192,10 @@ function CheckAllowanceMeter({ allowance }: { allowance: CheckAllowance }) {
     <div
       role="status"
       aria-label="Check allowance"
-      className={`min-w-44 rounded-lg border px-3 py-2 ${
+      className={`min-w-36 rounded-lg px-2 py-1 ${
         exhausted
           ? "border-destructive/30 bg-destructive/5"
-          : "border-border/70 bg-muted/25"
+          : "bg-transparent"
       }`}
     >
       <div className="flex items-center gap-2">
@@ -216,7 +220,7 @@ function CheckAllowanceMeter({ allowance }: { allowance: CheckAllowance }) {
       </div>
       <div
         aria-hidden="true"
-        className="mt-2 h-1 overflow-hidden rounded-full bg-foreground/10"
+        className="mt-1.5 h-1 overflow-hidden rounded-full bg-foreground/10"
       >
         <div
           className={`h-full rounded-full transition-[width] ${
@@ -351,7 +355,7 @@ function CreateCheckDialog({
     setPeriodSeconds("300");
     setGraceSeconds("60");
     setTarget("");
-    setIntervalSeconds("60");
+    setIntervalSeconds(String(Math.max(60, floor)));
     setTimeoutMs("5000");
     setExpectedStatus("");
     setCheckType("HEARTBEAT");
@@ -416,7 +420,7 @@ function CreateCheckDialog({
               </DialogDescription>
             )}
           </DialogHeader>
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={(event) => void handleSubmit(event).catch(() => undefined)} className="space-y-4">
             {/* Type toggle */}
             <div className="space-y-2">
               <Label id="check-type-label">What do you want to monitor?</Label>
@@ -445,7 +449,7 @@ function CreateCheckDialog({
               <Label htmlFor="check-name">Name</Label>
               <Input
                 id="check-name"
-                placeholder={checkType === "HEARTBEAT" ? "My cron job" : "My endpoint"}
+                placeholder={checkType === "HEARTBEAT" ? "Nightly backup" : "Checkout API"}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 required
@@ -759,6 +763,9 @@ function ChecksList({
     [checks, activeFilter, normalizedSearch],
   );
   const problemCount = counts.DOWN + counts.GRACE;
+  const { checks: down } = useDownChecks();
+  const outages = new Map(down?.filter(item => item.organization.id === organizationId).map(item => [item.id, item]));
+  const singleFailure = counts.DOWN === 1 ? checks.find(item => item.status === "DOWN") : undefined;
 
   return (
     <div className="space-y-6">
@@ -771,7 +778,7 @@ function ChecksList({
             </>
           ) : problemCount > 0 ? (
             <>
-              <span className="font-medium text-destructive">
+              <span className={cn("font-semibold", counts.DOWN ? "text-destructive" : "text-warning")}>
                 {problemCount} of {checkCountLabel(checks.length)} {problemCount === 1 ? "needs" : "need"} attention
               </span>{" "}
               in {organizationName}
@@ -797,6 +804,22 @@ function ChecksList({
         }
       />
 
+      {!queryError && counts.DOWN > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-[#102830] px-5 py-4 text-white">
+          <div className="flex min-w-0 items-center gap-3">
+            <Sparkles className="size-5 shrink-0 text-teal-300" aria-hidden />
+            <div className="min-w-0">
+              <p className="line-clamp-2 break-words font-bold">{singleFailure ? `What happened to ${singleFailure.name}?` : "Which failures might be related?"}</p>
+              <p className="mt-0.5 text-sm text-slate-300">{singleFailure ? "Review recent events or draft an incident update." : "Compare failing checks across all organizations."}</p>
+            </div>
+          </div>
+          <Link href={singleFailure ? `/agents?check=${encodeURIComponent(singleFailure.id)}` : "/agents"}
+            className="flex min-h-10 items-center gap-1.5 rounded-lg bg-teal-200 px-4 text-sm font-bold text-[#102830] hover:bg-teal-100">
+            Investigate with AI <ChevronRight className="size-4" aria-hidden />
+          </Link>
+        </div>
+      )}
+
       {limitReached && (
         <p className="rounded-lg border border-destructive/20 bg-destructive/5 px-4 py-3 text-sm">
           You&apos;ve used every check on your plan. Delete a check you no longer need or{" "}
@@ -807,16 +830,24 @@ function ChecksList({
         </p>
       )}
 
+      {checks.length > 0 && channelData && !channelError && !channels.length && (
+        <p className="rounded-lg border border-warning/25 bg-warning/5 px-4 py-3 text-sm">
+          No one will be notified if a check fails.{" "}
+          <Link href="/channels" className="font-semibold text-primary underline underline-offset-2">
+            Set up alerts
+          </Link>
+        </p>
+      )}
+
       {checks.length > 0 && (
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <StatusFilterBar
             counts={counts}
             total={checks.length}
             value={activeFilter}
             onChange={setStatusFilter}
           />
-          {checks.length >= SEARCH_THRESHOLD && (
-            <div className="relative sm:w-64">
+          <div className="relative w-full sm:w-56">
               <Search
                 aria-hidden="true"
                 className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
@@ -829,32 +860,28 @@ function ChecksList({
                 onChange={(event) => setSearch(event.target.value)}
                 className="pl-8"
               />
-            </div>
-          )}
+          </div>
         </div>
       )}
 
-      {loading && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {[0, 1, 2].map((i) => (
-            <Card key={i}>
-              <CardHeader className="pb-2">
-                <Skeleton className="h-5 w-3/4 rounded-lg" />
-              </CardHeader>
-              <CardContent className="space-y-2">
-                <Skeleton className="h-4 w-full rounded-lg" />
-                <Skeleton className="h-4 w-2/3 rounded-lg" />
-              </CardContent>
-            </Card>
-          ))}
+      {loading && !data && (
+        <div className="space-y-3" role="status" aria-label="Loading checks">
+          {[0, 1, 2].map((i) => <Skeleton key={i} className="h-32 rounded-xl" />)}
+        </div>
+      )}
+      {queryError && (
+        <div className="flex items-center justify-between gap-3 rounded-lg border bg-card p-4 text-sm">
+          Couldn&apos;t refresh checks. Status may be out of date.
+          <Button size="sm" variant="outline" onClick={() => void refetch().catch(() => undefined)}>Retry</Button>
         </div>
       )}
 
-      {!loading && checks.length === 0 && (
+      {!loading && !queryError && checks.length === 0 && (
         <Card className="border-dashed py-12">
           <CardContent className="flex flex-col items-center gap-4 text-center">
+            <Activity className="size-10 text-primary" aria-hidden />
             <div className="space-y-1">
-              <p className="font-heading text-base font-medium">No checks yet. Start monitoring your first service.</p>
+              <p className="font-heading text-lg font-bold">No checks yet. Start monitoring your first service.</p>
               <p className="mx-auto max-w-md text-sm text-muted-foreground">
                 Use a heartbeat for cron jobs and workers that should check in on
                 time, or an HTTP/TCP check for websites, APIs, and servers.
@@ -869,6 +896,9 @@ function ChecksList({
                 <Plus className="h-4 w-4 mr-1" />
                 New check
               </Button>
+              <Link href="/agents#connect" className="flex min-h-9 items-center gap-2 rounded-lg border px-3 text-sm font-semibold text-primary hover:bg-accent">
+                <Sparkles className="size-4" aria-hidden /> Connect an AI agent
+              </Link>
             </div>
           </CardContent>
         </Card>
@@ -891,106 +921,79 @@ function ChecksList({
         </div>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="space-y-3">
         {visibleChecks.map((check) => {
           const isHeartbeat = check.type === "HEARTBEAT";
           const pingUrl = check.pingSlug ? `${API_URL}/ping/${check.pingSlug}` : null;
           const isPaused = check.status === "PAUSED";
           const checkHref = `/${organizationSlug}/${check.slug}`;
+          const outage = check.status === "DOWN" && outages.get(check.id);
           return (
-            <Card
+            <article
               key={check.id}
               className={cn(
-                "transition-shadow hover:ring-foreground/20",
-                check.status === "DOWN" && "ring-destructive/40 hover:ring-destructive/60",
-                check.status === "GRACE" && "ring-warning/40 hover:ring-warning/60",
-                isPaused && "bg-muted/30",
+                "grid min-w-0 items-center gap-x-5 gap-y-3 rounded-xl border bg-card p-4 shadow-xs transition-colors hover:border-primary/40 sm:grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,.95fr)_auto] xl:px-5",
+                check.status === "DOWN" && "border-destructive/30 bg-[#fff8f8] shadow-[inset_4px_0_var(--destructive)] hover:border-destructive",
+                check.status === "GRACE" && "border-warning/25 bg-[#fffdf7] shadow-[inset_4px_0_#e79a28] hover:border-warning",
+                isPaused && "bg-muted/40",
               )}
             >
-              <CardHeader className="pb-1">
-                <div className="flex items-start justify-between gap-3">
-                  <CardTitle className="min-w-0 text-base">
-                    <Link
-                      href={checkHref}
-                      className="block truncate hover:text-primary hover:underline"
-                      title={check.name}
-                    >
-                      {check.name}
-                    </Link>
-                  </CardTitle>
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    <TypeBadge type={check.type} />
-                    <StatusBadge status={check.status} />
-                  </div>
+              <div className="min-w-0 space-y-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <StatusBadge status={check.status} />
+                  <TypeBadge type={check.type} />
+                  {outage && <Link href={`/agents?check=${encodeURIComponent(check.id)}`} className="text-xs font-bold text-destructive hover:underline">
+                    {failureLabel(outage)}
+                  </Link>}
                 </div>
-              </CardHeader>
-              <CardContent className="flex flex-1 flex-col gap-3">
-                <div className="space-y-1 text-xs text-muted-foreground">
-                  {!isHeartbeat && check.target && (
-                    <p className="truncate font-mono text-foreground/80" title={check.target}>
-                      {check.target}
-                    </p>
-                  )}
-                  <p>{scheduleSummary(check)}</p>
-                  <p
-                    className="flex items-center gap-1"
-                    title={check.lastEventAt ? formatDateTime(check.lastEventAt) : undefined}
-                  >
-                    <Clock className="size-3 shrink-0" aria-hidden="true" />
-                    {activitySummary(check)}
-                  </p>
-                </div>
-                {isHeartbeat && pingUrl && (
-                  <div>
-                    <p className="text-xs text-muted-foreground mb-1">Ping URL</p>
-                    <CopyField value={pingUrl} label="ping URL" />
-                  </div>
-                )}
-                {channelLoading && !channelData ? (
-                  <NotificationChannelsPlaceholder state="loading" />
-                ) : channelError && !channelData ? (
-                  <NotificationChannelsPlaceholder state="error" />
-                ) : channelData ? (
-                  <CheckNotificationChannels
-                    checkId={check.id}
-                    checkName={check.name}
-                    notificationChannelIds={check.notificationChannelIds}
-                    channels={channels}
-                    variant="compact"
-                  />
-                ) : (
-                  <NotificationChannelsPlaceholder state="loading" />
-                )}
-                <div className="mt-auto flex items-center justify-between gap-2 pt-1">
-                  {isPaused ? (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => resumeCheck({ variables: { id: check.id } })}
-                    >
-                      <Play className="h-3 w-3 mr-1" />
-                      Resume
-                    </Button>
-                  ) : (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => pauseCheck({ variables: { id: check.id } })}
-                    >
-                      <Pause className="h-3 w-3 mr-1" />
-                      Pause
-                    </Button>
-                  )}
-                  <Link
-                    href={checkHref}
-                    className="text-sm font-medium text-primary hover:underline"
-                    aria-label={`View details for ${check.name}`}
-                  >
-                    Details →
+                <h2 className="text-[17px] font-bold tracking-tight">
+                  <Link href={checkHref} className="block truncate hover:text-primary hover:underline" title={check.name}>
+                    {check.name}
                   </Link>
-                </div>
-              </CardContent>
-            </Card>
+                </h2>
+                {!isHeartbeat && check.target && (
+                  <p className="truncate font-mono text-xs text-muted-foreground" title={check.target}>{check.target}</p>
+                )}
+                {isHeartbeat && pingUrl && (
+                  <CopyField value={pingUrl} label="ping URL" />
+                )}
+              </div>
+              <div className="min-w-0 space-y-1.5 text-sm">
+                <p className="break-words font-medium">{scheduleSummary(check)}</p>
+                <p className="flex items-center gap-1.5 text-xs text-muted-foreground" title={check.lastEventAt ? formatDateTime(check.lastEventAt) : undefined}>
+                  <Clock className="size-3.5 shrink-0" aria-hidden />{activitySummary(check)}
+                </p>
+              </div>
+              {channelData ? (
+                <CheckNotificationChannels
+                  checkId={check.id}
+                  checkName={check.name}
+                  notificationChannelIds={check.notificationChannelIds}
+                  channels={channels}
+                  variant="compact"
+                />
+              ) : (
+                <NotificationChannelsPlaceholder state={channelError && !channelLoading ? "error" : "loading"} />
+              )}
+              <div className="flex items-center justify-between gap-2 border-t pt-3 sm:col-start-2 sm:row-span-3 sm:row-start-1 sm:flex-col-reverse sm:border-0 sm:pt-0 md:col-auto md:row-auto">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="text-muted-foreground"
+                  onClick={() => (isPaused ? resumeCheck : pauseCheck)({ variables: { id: check.id } }).catch(() => undefined)}
+                >
+                  {isPaused ? <Play aria-hidden /> : <Pause aria-hidden />}
+                  {isPaused ? "Resume" : "Pause"}
+                </Button>
+                <Link
+                  href={checkHref}
+                  className="inline-flex min-h-9 items-center gap-1 rounded-lg border bg-card px-3 text-sm font-semibold text-primary hover:bg-accent"
+                  aria-label={`View details for ${check.name}`}
+                >
+                  Details <ChevronRight className="size-4" aria-hidden />
+                </Link>
+              </div>
+            </article>
           );
         })}
       </div>
@@ -1061,6 +1064,7 @@ export default function DashboardPage() {
       <div className="space-y-6">
         <PageHeader title="Dashboard" />
         <p className="text-muted-foreground">No organizations found.</p>
+        <Link className="font-semibold text-primary hover:underline" href="/organizations">Create an organization</Link>
       </div>
     );
   }

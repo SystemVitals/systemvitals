@@ -332,7 +332,7 @@ describe("ConnectAgentDialog", () => {
     expect(await screen.findByText(plaintext)).toBeInTheDocument();
   });
 
-  it("shows the one-time plaintext result, warnings, five client tabs, and test prompt", async () => {
+  it("shows the one-time plaintext result, warnings, six client tabs, and test prompt", async () => {
     renderDialog();
     await createConnection();
 
@@ -347,8 +347,8 @@ describe("ConnectAgentDialog", () => {
     expect(screen.getByText(/never commit (the )?token or (generated )?config/i)).toBeVisible();
     // The cURL example is itself the test, so no agent prompt is suggested.
     expect(screen.queryByText(/create a 5-minute heartbeat check named nightly-backup/i)).not.toBeInTheDocument();
-    expect(screen.getAllByRole("tab")).toHaveLength(5);
-    for (const name of ["Claude Code", "Codex", "Cursor", "Universal JSON", "GraphQL/cURL"]) {
+    expect(screen.getAllByRole("tab")).toHaveLength(6);
+    for (const name of ["Claude Code", "Codex", "Gemini CLI", "Cursor", "Universal JSON", "GraphQL/cURL"]) {
       expect(screen.getByRole("tab", { name })).toBeInTheDocument();
     }
   });
@@ -368,13 +368,14 @@ describe("ConnectAgentDialog", () => {
     expect(screen.getByText(/prompts for the token without putting it in shell history/i)).toBeVisible();
   });
 
-  it("renders generated configuration for all five clients using the normalized public GraphQL URL", async () => {
+  it("renders generated configuration for all six clients using the normalized public GraphQL URL", async () => {
     renderDialog();
     await createConnection();
 
     const expected = [
       ["Claude Code", "claude mcp add"],
       ["Codex", "[mcp_servers."],
+      ["Gemini CLI", "$SYSTEMVITALS_API_TOKEN"],
       ["Cursor", '"mcpServers"'],
       ["Universal JSON", '"mcpServers"'],
       ["GraphQL/cURL", "curl --request POST"],
@@ -396,7 +397,7 @@ describe("ConnectAgentDialog", () => {
     expect(screen.getByRole("button", { name: /copied/i })).toBeInTheDocument();
   });
 
-  it.each(["Claude Code", "GraphQL/cURL"])(
+  it.each(["Claude Code", "Gemini CLI", "GraphQL/cURL"])(
     "keeps the one-time token guarded after copying %s setup until the token itself is saved",
     async (clientName) => {
       renderDialog();

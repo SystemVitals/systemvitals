@@ -1,6 +1,7 @@
 export type AgentClient =
   | "claude-code"
   | "codex"
+  | "gemini"
   | "cursor"
   | "universal"
   | "graphql";
@@ -23,8 +24,7 @@ type McpConfigInput = Omit<
 // the plain product name instead of a slug of a placeholder label.
 const ACCOUNT_SERVER_NAME = "systemvitals";
 
-const MCP_COMMAND = "npx";
-const MCP_ARGS = ["-y", "@systemvitals/mcp"] as const;
+const MCP_COMMAND = "systemvitals-mcp";
 
 function shellQuote(value: string): string {
   return `'${value.replaceAll("'", `'"'"'`)}'`;
@@ -86,7 +86,6 @@ function assertShellSafe(value: string, field: string): void {
 function mcpServer(input: McpConfigInput) {
   return {
     command: MCP_COMMAND,
-    args: [...MCP_ARGS],
     env: {
       SYSTEMVITALS_API_URL: input.apiUrl,
       SYSTEMVITALS_API_TOKEN: input.token,
@@ -120,15 +119,14 @@ function generateClaudeCode(input: McpConfigInput): string {
     "read -rsp 'SystemVitals API token: ' SYSTEMVITALS_API_TOKEN",
     "printf '\\n'",
     [
-    "claude mcp add",
-    shellQuote(serverName),
-    "--env",
-    shellQuote(`SYSTEMVITALS_API_URL=${input.apiUrl}`),
-    "--env",
-    '"SYSTEMVITALS_API_TOKEN=$SYSTEMVITALS_API_TOKEN"',
-    "--",
-    MCP_COMMAND,
-    ...MCP_ARGS,
+      "claude mcp add",
+      shellQuote(serverName),
+      "--env",
+      shellQuote(`SYSTEMVITALS_API_URL=${input.apiUrl}`),
+      "--env",
+      '"SYSTEMVITALS_API_TOKEN=$SYSTEMVITALS_API_TOKEN"',
+      "--",
+      MCP_COMMAND,
     ].join(" "),
     "unset SYSTEMVITALS_API_TOKEN",
   ].join("\n");
@@ -137,7 +135,6 @@ function generateClaudeCode(input: McpConfigInput): string {
 function generateCodex(input: McpConfigInput): string {
   return `[mcp_servers.${tomlString(mcpServerKey(input))}]
 command = ${tomlString(MCP_COMMAND)}
-args = [${MCP_ARGS.map(tomlString).join(", ")}]
 env = { SYSTEMVITALS_API_URL = ${tomlString(input.apiUrl)}, SYSTEMVITALS_API_TOKEN = ${tomlString(input.token)} }`;
 }
 
@@ -199,6 +196,10 @@ export function generateAgentConnectionConfig(
       return generateClaudeCode(input);
     case "codex":
       return generateCodex(input);
+    case "gemini":
+      // Gemini sanitizes inherited tokens. Explicitly forward this one
+      // through its settings expansion without copying it to disk.
+      return generateMcpJson({ ...input, token: "$SYSTEMVITALS_API_TOKEN" });
     case "cursor":
       return generateCursor(input);
     case "universal":
