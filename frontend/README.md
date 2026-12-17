@@ -96,4 +96,4 @@ map uploads require a build-only `SENTRY_SELF_HOSTED_AUTH_TOKEN`, `SENTRY_URL`,
 
 Source-map uploads use a dedicated self-hosted `SENTRY_SELF_HOSTED_AUTH_TOKEN` supplied only to the build process. Never add it to runtime environments, Docker build arguments or image ENV; Docker uploads require a BuildKit secret mount or a separate CI upload step.
 
-Local build-only handoff: `/home/nihey/devel/nihey/.state/sentry/build-env/nexus-systemvitals-frontend.env` (outside Docker build contexts; mode 0600). Export it only for the build/upload command. Runtime DSN overlays contain no upload token.
+Local build-only handoff: `/home/nihey/devel/nihey-os/.state/sentry/build-env/nexus-systemvitals-frontend.env` (outside Docker build contexts; mode 0600). Export it only for the build/upload command. Runtime DSN overlays contain no upload token.
