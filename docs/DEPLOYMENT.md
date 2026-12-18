@@ -126,10 +126,14 @@ Requirements:
 - The frontend and API must be same-site (for example `app.example.com` and
   `api.example.com`) so the SameSite=Lax binding cookie is sent with the
   credentialed consent calls.
+- MCP rate limits are in memory per instance. Authenticated requests are limited
+  to 120/min per token. Claude and ChatGPT call from a few egress IPs shared by
+  all their users, so the per-IP limit counts only authentication failures
+  (missing, malformed, rejected or non-OAuth tokens): after 600 failures in a
+  minute, that IP gets 429 before any API call until the minute ends.
 - Behind Traefik or another reverse proxy set `SYSTEMVITALS_MCP_TRUST_PROXY=true`;
-  otherwise every client shares the proxy IP's 600/min limit. Enable it only when
-  the container port is not directly reachable. MCP rate limits are in memory per
-  instance: 120/min per token and 600/min per IP.
+  otherwise every client shares the proxy IP's failure budget. Enable it only
+  when the container port is not directly reachable.
 - The API token endpoint is throttled at 600/min per IP, because Claude and
   ChatGPT call from shared egress IPs.
 - `POST /oauth/revoke` returns 200 for any well-formed request (RFC 7009) and

@@ -30,6 +30,8 @@ export interface HostedOptions {
   issuer: string;
   /** Key the per-IP limit on the rightmost X-Forwarded-For entry. */
   trustProxy?: boolean;
+  /** Authentication failures allowed per client IP per minute (default 600). */
+  ipLimit?: number;
   makeGql?: (token: string) => Gql;
   now?: () => number;
 }
@@ -38,7 +40,7 @@ const SCOPE = "health:read";
 const METADATA_PATH = "/.well-known/oauth-protected-resource";
 const WINDOW_MS = 60_000;
 const REQUESTS_PER_TOKEN = 120;
-const REQUESTS_PER_IP = 600;
+const FAILURES_PER_IP = 600;
 const ACCESS_TOKEN = /^svo_[A-Za-z0-9_-]{16,256}$/;
 const ISSUER_ERROR =
   "Set SYSTEMVITALS_OAUTH_ISSUER to the API's OAuth issuer: an HTTPS URL, or a local HTTP URL, without a query or fragment.";
@@ -93,9 +95,12 @@ function readConfig(options: HostedOptions) {
  * It accepts only OAuth access tokens (`svo_`) issued by the API, forwards
  * each caller's own token to the API and exposes only the OAuth tool set.
  * Unauthenticated requests get an RFC 9728 challenge so clients start OAuth.
- * Rate limits are enforced here, in memory per instance: 120 requests per
- * minute per token (keyed by its SHA-256) and 600 per client IP. Nothing is
- * logged.
+ * Rate limits are enforced here, in memory per instance. Authenticated traffic
+ * is limited to 120 requests per minute per token (keyed by its SHA-256).
+ * Claude's and ChatGPT's backends call from a few egress IPs shared by all
+ * their users, so the per-IP limit counts only authentication failures (600
+ * per minute) to stop floods of guessed tokens; an IP over it is refused
+ * before discovery. Nothing is logged.
  */
 export function createHostedMcpServer(options: HostedOptions): Server {
   const { origin, originUrl, issuer, apiUrl } = readConfig(options);
@@ -109,7 +114,7 @@ export function createHostedMcpServer(options: HostedOptions): Server {
   });
   const now = options.now ?? Date.now;
   const tokenLimiter = new FixedWindowLimiter(REQUESTS_PER_TOKEN, WINDOW_MS, now);
-  const ipLimiter = new FixedWindowLimiter(REQUESTS_PER_IP, WINDOW_MS, now);
+  const ipLimiter = new FixedWindowLimiter(options.ipLimit ?? FAILURES_PER_IP, WINDOW_MS, now);
   const gqlFor = options.makeGql ?? ((token: string) => makeApiGql(apiUrl, token));
   const allowedTools: ReadonlySet<string> = new Set(OAUTH_TOOL_NAMES);
 
@@ -159,9 +164,14 @@ export function createHostedMcpServer(options: HostedOptions): Server {
       response.setHeader("Allow", "POST");
       return reject(response, 405);
     }
-    if (!ipLimiter.take(clientIp(request))) return tooManyRequests(response);
+    const ip = clientIp(request);
+    if (ipLimiter.blocked(ip)) return tooManyRequests(response);
+    const authenticationFailed = () => {
+      ipLimiter.take(ip);
+      unauthorized(response);
+    };
     const token = bearerToken(request);
-    if (!token) return unauthorized(response);
+    if (!token) return authenticationFailed();
     const tokenKey = createHash("sha256").update(token).digest("base64url");
     if (!tokenLimiter.take(tokenKey)) return tooManyRequests(response);
     if (!hasJsonContentType(request)) return reject(response, 415);
@@ -174,11 +184,11 @@ export function createHostedMcpServer(options: HostedOptions): Server {
       credential = await fetchCredential(gql);
     } catch (error) {
       // Clients refresh or restart OAuth on 401; anything else is an empty 502.
-      if (error instanceof CredentialRejectedError) return unauthorized(response);
+      if (error instanceof CredentialRejectedError) return authenticationFailed();
       if (error instanceof CredentialForbiddenError) return reject(response, 403);
       throw error;
     }
-    if (credential?.credentialMode !== "OAUTH") return unauthorized(response);
+    if (credential?.credentialMode !== "OAUTH") return authenticationFailed();
     const { server } = await buildServer(gql, allowedTools, credential);
     await serveMcp(server, request, response, body);
   }

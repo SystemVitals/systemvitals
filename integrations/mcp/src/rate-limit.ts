@@ -44,6 +44,12 @@ export class FixedWindowLimiter {
     return true;
   }
 
+  /** True when `key` is over its limit in the current window; counts nothing. */
+  blocked(key: string): boolean {
+    const current = this.#windows.get(key);
+    return current !== undefined && current.resetAt > this.now() && current.count >= this.limit;
+  }
+
   /** Number of keys with a live window. */
   get size(): number {
     return this.#windows.size;

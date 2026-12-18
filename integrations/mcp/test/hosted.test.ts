@@ -113,6 +113,10 @@ function rawRequest(base: URL, path: string, method: string, headers: Record<str
   });
 }
 
+async function authFailure(base: URL) {
+  return (await post(base, mcpHeaders, initialize)).status;
+}
+
 describe("hosted OAuth MCP service", () => {
   it("serves protected resource metadata at both well-known paths", async () => {
     const base = await listen();
@@ -312,7 +316,7 @@ describe("hosted OAuth MCP service", () => {
     expect(makeGql).not.toHaveBeenCalled();
   });
 
-  it("rate limits per client IP, keyed on the rightmost entry behind a trusted proxy", async () => {
+  it("limits failures per client IP, keyed on the rightmost entry behind a trusted proxy", async () => {
     const base = await listen({ trustProxy: true });
     const from = (forwardedFor: string) =>
       post(base, { ...mcpHeaders, "x-forwarded-for": forwardedFor }, initialize);
@@ -322,6 +326,45 @@ describe("hosted OAuth MCP service", () => {
     expect((await from("198.51.100.1, 203.0.113.7")).status).toBe(429);
     expect((await from("203.0.113.7, 203.0.113.8")).status).toBe(401);
     expect((await from("203.0.113.8,203.0.113.7")).status).toBe(429);
+  });
+
+  it("leaves authenticated traffic to the per-token limit, not the per-IP limit", async () => {
+    // Claude's and ChatGPT's backends reach this service for all their users from shared IPs.
+    const base = await listen({ ipLimit: 3 });
+    for (const value of [token, otherToken]) {
+      for (let i = 0; i < 5; i += 1) {
+        const response = await post(base, withToken(value), initialize);
+        expect(response.status).toBe(200);
+        await response.text();
+      }
+    }
+    expect(await authFailure(base)).toBe(401);
+    expect((await post(base, withToken(token), initialize)).status).toBe(200);
+  });
+
+  it("charges authentication failures to the per-IP limit and blocks before discovery", async () => {
+    const base = await listen({ ipLimit: 4 });
+    expect((await post(base, mcpHeaders, initialize)).status).toBe(401);
+    expect(
+      (await post(base, withToken("svt_0123456789abcdef0123456789abcdef01234567"), initialize))
+        .status,
+    ).toBe(401);
+    gql.mockRejectedValueOnce(new CredentialRejectedError("SystemVitals credential has expired."));
+    expect((await post(base, withToken(token), initialize)).status).toBe(401);
+    gql.mockResolvedValueOnce({ apiCredential: accountCredential });
+    expect((await post(base, withToken(token), initialize)).status).toBe(401);
+    makeGql.mockClear();
+    gql.mockClear();
+
+    const blocked = await post(base, withToken(otherToken), initialize);
+    expect(blocked.status).toBe(429);
+    expect(blocked.headers.get("retry-after")).toBe("60");
+    expect(await authFailure(base)).toBe(429);
+    expect(makeGql).not.toHaveBeenCalled();
+    expect(gql).not.toHaveBeenCalled();
+
+    clock += 60_000;
+    expect((await post(base, withToken(otherToken), initialize)).status).toBe(200);
   });
 
   it("ignores x-forwarded-for unless trustProxy is set", async () => {
@@ -355,5 +398,20 @@ describe("FixedWindowLimiter", () => {
     now = 5000;
     limiter.take("c");
     expect(limiter.size).toBe(1);
+  });
+
+  it("reports a blocked key without counting a request", () => {
+    let now = 0;
+    const limiter = new FixedWindowLimiter(2, 1000, () => now);
+    expect(limiter.blocked("a")).toBe(false);
+    expect(limiter.size).toBe(0);
+    limiter.take("a");
+    expect(limiter.blocked("a")).toBe(false);
+    expect(limiter.blocked("a")).toBe(false);
+    limiter.take("a");
+    expect(limiter.blocked("a")).toBe(true);
+    expect(limiter.blocked("b")).toBe(false);
+    now = 1000;
+    expect(limiter.blocked("a")).toBe(false);
   });
 });

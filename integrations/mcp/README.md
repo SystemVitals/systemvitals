@@ -67,7 +67,10 @@ Hosted environment: `SYSTEMVITALS_API_URL` (GraphQL URL), `SYSTEMVITALS_MCP_ORIG
 the API's public origin), `SYSTEMVITALS_MCP_PORT` (default 8787) and
 `SYSTEMVITALS_MCP_TRUST_PROXY` (`true` behind a reverse proxy whose container
 port is not directly reachable; otherwise all clients share the proxy IP's limit).
-Rate limits are in memory per instance: 120/min per token, 600/min per IP.
+Rate limits are in memory per instance. Authenticated requests are limited to
+120/min per token. Claude and ChatGPT share egress IPs across all their users,
+so the per-IP limit counts only authentication failures: after 600 in a minute,
+that IP gets 429 before any API call until the minute ends.
 
 ## Local clients
 
