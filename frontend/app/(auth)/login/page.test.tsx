@@ -52,6 +52,15 @@ describe("LoginPage", () => {
     mockLogin.mockReset().mockResolvedValue(undefined);
   });
 
+  it("carries next on the Sign up link", () => {
+    setSearchParams(new URLSearchParams("next=/oauth/consent?request=abc"));
+    render(<LoginPage />);
+    expect(screen.getByRole("link", { name: "Sign up" })).toHaveAttribute(
+      "href",
+      "/signup?next=%2Foauth%2Fconsent%3Frequest%3Dabc",
+    );
+  });
+
   it("renders a Google sign-in link pointing at the API", () => {
     render(<LoginPage />);
     const link = screen.getByRole("link", { name: /continue with google/i });

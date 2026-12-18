@@ -7,7 +7,6 @@ import {
   type MutableRefObject,
 } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,6 +29,7 @@ import { Wordmark } from "@/components/brand/wordmark";
 import { GoogleSignInButton } from "@/components/auth/google-sign-in-button";
 import { cn } from "@/lib/utils";
 import { safeNext } from "@/lib/safe-next";
+import { NextLink } from "@/components/auth/next-link";
 import { rememberPostLoginPath } from "@/lib/post-login";
 
 // Isolated so only this leaf needs a Suspense boundary — useSearchParams()
@@ -191,7 +191,7 @@ export default function LoginPage() {
 
             <p className="text-sm text-muted-foreground text-center">
               Don&apos;t have an account?{" "}
-              <Link
+              <Suspense fallback={null}><NextLink
                 href="/signup"
                 className={cn(
                   buttonVariants({ variant: "link", size: "default" }),
@@ -199,7 +199,7 @@ export default function LoginPage() {
                 )}
               >
                 Sign up
-              </Link>
+              </NextLink></Suspense>
             </p>
           </CardFooter>
         </form>

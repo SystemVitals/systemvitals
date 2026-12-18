@@ -30,6 +30,8 @@ import { Wordmark } from "@/components/brand/wordmark";
 import { GoogleSignInButton } from "@/components/auth/google-sign-in-button";
 import { cn } from "@/lib/utils";
 import { safeNext } from "@/lib/safe-next";
+import { rememberPostLoginPath } from "@/lib/post-login";
+import { NextLink } from "@/components/auth/next-link";
 
 // Isolated so only this leaf needs a Suspense boundary — useSearchParams()
 // bails out of static rendering otherwise, and the rest of the page (the
@@ -68,7 +70,7 @@ export default function SignupPage() {
       router.push(nextPathRef.current);
     } catch {
       setErrorMessage(
-        "Sign up failed. The email may already be in use or your password is too weak."
+        "Sign up failed. The email may already be in use or your password is too weak.",
       );
     } finally {
       setLoading(false);
@@ -125,28 +127,39 @@ export default function SignupPage() {
                 autoComplete="new-password"
                 className="h-11 bg-card"
               />
-              <p className="text-xs text-muted-foreground">Minimum 8 characters.</p>
+              <p className="text-xs text-muted-foreground">
+                Minimum 8 characters.
+              </p>
             </div>
           </CardContent>
 
           <CardFooter className="flex flex-col gap-3 border-t-0 bg-transparent pt-(--card-spacing) pb-(--card-spacing)">
-            <Button
-              type="submit"
-              className="h-11 w-full"
-              disabled={loading}
-            >
+            <Button type="submit" className="h-11 w-full" disabled={loading}>
               {loading ? "Creating account…" : "Create account"}
             </Button>
 
-            <GoogleSignInButton />
+            <GoogleSignInButton
+              onNavigate={() => {
+                // Google's round trip drops the query string, so keep `next`.
+                if (nextPathRef.current !== "/dashboard") {
+                  rememberPostLoginPath(nextPathRef.current);
+                }
+              }}
+            />
 
             <p className="text-center text-xs leading-5 text-muted-foreground">
               By creating an account, you agree to the{" "}
-              <Link href="/terms" className="font-medium text-foreground hover:underline">
+              <Link
+                href="/terms"
+                className="font-medium text-foreground hover:underline"
+              >
                 Terms
               </Link>{" "}
               and acknowledge the{" "}
-              <Link href="/privacy" className="font-medium text-foreground hover:underline">
+              <Link
+                href="/privacy"
+                className="font-medium text-foreground hover:underline"
+              >
                 Privacy Policy
               </Link>
               .
@@ -154,15 +167,17 @@ export default function SignupPage() {
 
             <p className="text-sm text-muted-foreground text-center">
               Already have an account?{" "}
-              <Link
-                href="/login"
-                className={cn(
-                  buttonVariants({ variant: "link", size: "default" }),
-                  "h-auto p-0 text-sm font-medium"
-                )}
-              >
-                Sign in
-              </Link>
+              <Suspense fallback={null}>
+                <NextLink
+                  href="/login"
+                  className={cn(
+                    buttonVariants({ variant: "link", size: "default" }),
+                    "h-auto p-0 text-sm font-medium",
+                  )}
+                >
+                  Sign in
+                </NextLink>
+              </Suspense>
             </p>
           </CardFooter>
         </form>
