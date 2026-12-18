@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMutation, useQuery } from "@apollo/client/react";
 import { useAuth } from "@/lib/auth-context";
@@ -50,6 +50,9 @@ function ConsentContent() {
   const { user, loading: authLoading } = useAuth();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [expired, setExpired] = useState(false);
+  // Latch: after a decision succeeds, no further mutation may fire.
+  const submitted = useRef(false);
+  const [decided, setDecided] = useState(false);
 
   useEffect(() => {
     if (authLoading || user) return;
@@ -72,9 +75,10 @@ function ConsentContent() {
   const [deny, denyState] = useMutation<{ denyOAuthAuthorization: Redirect }>(
     DENY_OAUTH_AUTHORIZATION,
   );
-  const busy = approveState.loading || denyState.loading;
+  const busy = approveState.loading || denyState.loading || decided;
 
   async function decide(kind: "approve" | "deny") {
+    if (submitted.current) return;
     const options = {
       variables: { id: requestId ?? "" },
       fetchPolicy: "no-cache" as const,
@@ -86,6 +90,12 @@ function ConsentContent() {
           ? (await approve(options)).data?.approveOAuthAuthorization
           : (await deny(options)).data?.denyOAuthAuthorization;
       if (!result?.redirectUrl) throw new Error("missing redirect");
+      const { protocol } = new URL(result.redirectUrl);
+      if (protocol !== "https:" && protocol !== "http:") {
+        throw new Error(EXPIRED_ERROR);
+      }
+      submitted.current = true;
+      setDecided(true);
       // The target is another origin (Claude/ChatGPT), so a full navigation.
       window.location.assign(result.redirectUrl);
     } catch (e) {
@@ -124,9 +134,12 @@ function ConsentContent() {
           wants to connect to your SystemVitals account.
         </p>
         <p className="text-sm text-muted-foreground">
-          It gets read-only access to your outages and uptime history across
-          your organizations. Cannot see check URLs, secrets or runbooks, and
-          cannot change anything.
+          Read check status, outage evidence and uptime across all
+          organizations you belong to.
+        </p>
+        <p className="text-sm text-muted-foreground">
+          Cannot see check URLs, secrets or runbooks, and cannot change
+          anything.
         </p>
         <p className="text-sm text-muted-foreground">
           {`Only approve if you just started connecting SystemVitals from ${request.clientName}.`}

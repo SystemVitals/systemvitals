@@ -22,14 +22,20 @@ let queryResult: {
 const useQueryMock = vi.fn<(...args: unknown[]) => typeof queryResult>(() => queryResult);
 const approve = vi.fn();
 const deny = vi.fn();
-let mutationLoading = false;
+let approveLoading = false;
+let denyLoading = false;
 vi.mock("@apollo/client/react", () => ({
   useQuery: (...args: unknown[]) => useQueryMock(...args),
   useMutation: (doc: { definitions: { name?: { value: string } }[] }) => [
     doc.definitions[0].name?.value === "ApproveOAuthAuthorization"
       ? approve
       : deny,
-    { loading: mutationLoading },
+    {
+      loading:
+        doc.definitions[0].name?.value === "ApproveOAuthAuthorization"
+          ? approveLoading
+          : denyLoading,
+    },
   ],
 }));
 
@@ -50,7 +56,8 @@ describe("OAuth consent page", () => {
   beforeEach(() => {
     mockUser = { email: "a@b.c" };
     mockAuthLoading = false;
-    mutationLoading = false;
+    approveLoading = false;
+    denyLoading = false;
     queryResult = { data: { oauthAuthorizationRequest: request }, loading: false };
     replace.mockClear();
     assign.mockClear();
@@ -66,7 +73,11 @@ describe("OAuth consent page", () => {
   it("shows the client, read-only access and limits", () => {
     render(<ConsentPage />);
     expect(screen.getByText("Claude (claude.ai)")).toBeInTheDocument();
-    expect(screen.getByText(/read-only/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Read check status, outage evidence and uptime across all organizations you belong to.",
+      ),
+    ).toBeInTheDocument();
     expect(
       screen.getByText(
         /Cannot see check URLs, secrets or runbooks, and cannot change anything/,
@@ -122,11 +133,45 @@ describe("OAuth consent page", () => {
     });
   });
 
-  it("disables both buttons while a mutation is in flight", () => {
-    mutationLoading = true;
+  it("approve in flight disables both buttons", () => {
+    approveLoading = true;
     render(<ConsentPage />);
-    expect(screen.getByRole("button", { name: /approve|approving/i })).toBeDisabled();
-    expect(screen.getByRole("button", { name: /deny|denying/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /approving/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /^deny$/i })).toBeDisabled();
+  });
+
+  it("deny in flight disables both buttons", () => {
+    denyLoading = true;
+    render(<ConsentPage />);
+    expect(screen.getByRole("button", { name: /denying/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /^approve$/i })).toBeDisabled();
+  });
+
+  it("keeps both buttons disabled after a successful decision", async () => {
+    approve.mockResolvedValue({
+      data: { approveOAuthAuthorization: { redirectUrl: "https://claude.ai/cb?code=x" } },
+    });
+    render(<ConsentPage />);
+    fireEvent.click(screen.getByRole("button", { name: /approve/i }));
+    await waitFor(() => expect(assign).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole("button", { name: /^approve$/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /^deny$/i })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: /^approve$/i }));
+    expect(approve).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses to navigate to a non-http(s) redirect", async () => {
+    approve.mockResolvedValue({
+      data: { approveOAuthAuthorization: { redirectUrl: "javascript:alert(1)" } },
+    });
+    render(<ConsentPage />);
+    fireEvent.click(screen.getByRole("button", { name: /approve/i }));
+    expect(
+      await screen.findByText(
+        "This sign-in link has expired. Start again from Claude or ChatGPT.",
+      ),
+    ).toBeInTheDocument();
+    expect(assign).not.toHaveBeenCalled();
   });
 
   it("sends a logged-out user to login with next", () => {
