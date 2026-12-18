@@ -134,20 +134,58 @@ function createFakeDb() {
     rotatedAt: null,
     replacedById: null,
   }));
-  const tables = [requests, grants, tokens];
+  const users = createTable('user', () => ({ suspendedAt: null }));
+  users.insert({ id: 'user-1' });
+  const tables = [requests, grants, tokens, users];
+  const userOf = (id: unknown) =>
+    typeof id === 'string' ? (users.get(id) ?? null) : null;
 
   const client: Record<string, unknown> = {
-    oAuthAuthorizationRequest: requests.api,
+    oAuthAuthorizationRequest: {
+      ...requests.api,
+      // Supports `include: { user: … }`.
+      findUnique: jest.fn(
+        ({
+          where,
+          include,
+        }: {
+          where: Where;
+          include?: { user?: unknown };
+        }) => {
+          const found = requests.find(where);
+          if (!found) return Promise.resolve(null);
+          const row: Row = { ...found };
+          if (include?.user) row.user = userOf(found.userId);
+          return Promise.resolve(row);
+        },
+      ),
+    },
     oAuthGrant: grants.api,
     oAuthToken: {
       ...tokens.api,
-      // Supports `include: { grant: true }`.
+      // Supports `include: { grant: true }` and `{ grant: { include: { user } } }`.
       findUnique: jest.fn(
-        ({ where, include }: { where: Where; include?: { grant?: true } }) => {
+        ({
+          where,
+          include,
+        }: {
+          where: Where;
+          include?: { grant?: true | { include?: { user?: unknown } } };
+        }) => {
           const found = tokens.find(where);
           if (!found) return Promise.resolve(null);
           const row: Row = { ...found };
-          if (include?.grant) row.grant = grants.get(found.grantId as string);
+          if (include?.grant) {
+            const grant = grants.get(found.grantId as string);
+            if (
+              grant &&
+              include.grant !== true &&
+              include.grant.include?.user
+            ) {
+              grant.user = userOf(grant.userId);
+            }
+            row.grant = grant;
+          }
           return Promise.resolve(row);
         },
       ),
@@ -176,6 +214,7 @@ function createFakeDb() {
     requests,
     grants,
     tokens,
+    users,
     prisma: client as unknown as PrismaService,
   };
 }
@@ -400,6 +439,22 @@ describe('OAuthTokenService', () => {
       );
     });
 
+    it('rejects the code of a suspended user with invalid_grant', async () => {
+      const { service, db } = setup();
+      db.users.restore(
+        new Map([['user-1', { id: 'user-1', suspendedAt: NOW }]]),
+      );
+
+      await expectInvalidGrant(service.exchange(codeForm()));
+
+      expect(db.grants.rows()).toHaveLength(0);
+      expect(db.tokens.rows()).toHaveLength(0);
+      expect(db.requests.get('request-1')).toMatchObject({
+        exchangedAt: null,
+        grantId: null,
+      });
+    });
+
     it('lets exactly one of two concurrent redemptions succeed, and revokes its grant', async () => {
       const { service, db } = setup();
 
@@ -560,6 +615,19 @@ describe('OAuthTokenService', () => {
       await expect(
         service.exchange(refreshForm(first.refresh_token)),
       ).resolves.toBeDefined();
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn).toHaveBeenCalledWith(
+        `OAuth refresh token reused within the 10 s grace period; issued a new pair for grant ${grantId}`,
+      );
+      expect(JSON.stringify(warn.mock.calls)).not.toContain(pair.refresh_token);
+    });
+
+    it('does not log a normal rotation', async () => {
+      const { service, pair } = await connected();
+      advance(HOUR_MS);
+
+      await service.exchange(refreshForm(pair.refresh_token));
+
       expect(warn).not.toHaveBeenCalled();
     });
 
@@ -605,6 +673,22 @@ describe('OAuthTokenService', () => {
       await expectInvalidGrant(
         service.exchange(refreshForm(pair.refresh_token)),
       );
+    });
+
+    it('rejects a refresh token of a suspended user', async () => {
+      const { service, db, pair } = await connected();
+      const issued = db.tokens.rows().length;
+      db.users.restore(
+        new Map([['user-1', { id: 'user-1', suspendedAt: NOW }]]),
+      );
+      advance(HOUR_MS);
+
+      await expectInvalidGrant(
+        service.exchange(refreshForm(pair.refresh_token)),
+      );
+
+      expect(db.tokens.rows()).toHaveLength(issued);
+      expect(tokenRow(db, pair.refresh_token)?.rotatedAt).toBeNull();
     });
 
     it('rejects an expired refresh token (30 days idle)', async () => {

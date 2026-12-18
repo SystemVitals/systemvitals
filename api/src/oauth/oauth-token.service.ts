@@ -167,6 +167,7 @@ export class OAuthTokenService {
     const now = new Date();
     const request = await this.prisma.oAuthAuthorizationRequest.findUnique({
       where: { codeHash: hashToken(code) },
+      include: { user: { select: { suspendedAt: true } } },
     });
     if (!request?.userId || !request.codeExpiresAt) throw invalidCode();
     // Only the holder of the verifier can trigger reuse revocation below.
@@ -183,6 +184,8 @@ export class OAuthTokenService {
       throw invalidCode();
     }
     if (request.codeExpiresAt.getTime() <= now.getTime()) throw invalidCode();
+    // A suspended account gets no new tokens; access tokens are refused anyway.
+    if (request.user?.suspendedAt) throw invalidCode();
 
     const userId = request.userId;
     const pair = newPair(now);
@@ -231,12 +234,15 @@ export class OAuthTokenService {
     const now = new Date();
     const token = await this.prisma.oAuthToken.findUnique({
       where: { tokenHash: hashToken(presented) },
-      include: { grant: true },
+      include: {
+        grant: { include: { user: { select: { suspendedAt: true } } } },
+      },
     });
     if (!token || token.kind !== 'REFRESH') throw invalidRefreshToken();
     const { grant } = token;
     if (
       grant.revokedAt ||
+      grant.user.suspendedAt ||
       (clientId !== undefined && clientId !== grant.clientId) ||
       !resourceMatches(resource, grant.resource, settings) ||
       token.expiresAt.getTime() <= now.getTime()
@@ -300,6 +306,9 @@ export class OAuthTokenService {
           { grantId, ...pair.refresh },
         ],
       });
+      this.logger.warn(
+        `OAuth refresh token reused within the ${OAUTH_TTL.refreshReuseGraceSeconds} s grace period; issued a new pair for grant ${grantId}`,
+      );
       return pair.response;
     }
     await this.revokeGrant(grantId, now);
