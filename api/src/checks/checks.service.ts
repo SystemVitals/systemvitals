@@ -902,12 +902,13 @@ export class ChecksService {
   /**
    * Operational facts for OAuth clients: no target, ping slug, runbook, event
    * error or source address. A check outside the user's organizations looks
-   * the same as a missing one.
+   * the same as a missing one. `authorize` (the caller's requireCheckAccess)
+   * runs before any event is read and is required so no caller can skip it.
    */
   async evidence(
     userId: string,
     checkId: string,
-    authorize?: (projectId: string) => void,
+    authorize: (projectId: string) => void,
   ): Promise<CheckEvidenceModel> {
     let check: Awaited<ReturnType<ChecksService['findOne']>>;
     try {
@@ -918,7 +919,7 @@ export class ChecksService {
       }
       throw error;
     }
-    authorize?.(check.projectId);
+    authorize(check.projectId);
     const events = await this.prisma.checkEvent.findMany({
       where: { checkId: check.id },
       orderBy: { timestamp: 'desc' },

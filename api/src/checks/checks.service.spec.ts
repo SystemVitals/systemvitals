@@ -1813,7 +1813,11 @@ describe('ChecksService evidence', () => {
       ]),
     };
 
-    const evidence = await h.service.evidence('member', 'check-1');
+    const authorize = jest.fn();
+
+    const evidence = await h.service.evidence('member', 'check-1', authorize);
+
+    expect(authorize).toHaveBeenCalledWith('project-a');
 
     expect(prismaWithEvents.checkEvent.findMany).toHaveBeenCalledWith({
       where: { checkId: 'check-1' },
@@ -1841,8 +1845,31 @@ describe('ChecksService evidence', () => {
   it('throws NotFoundException outside the user memberships', async () => {
     const h = readHarness();
     h.prisma.membership.findUnique.mockResolvedValue(null);
-    await expect(h.service.evidence('stranger', 'check-1')).rejects.toThrow(
-      NotFoundException,
-    );
+    await expect(
+      h.service.evidence('stranger', 'check-1', jest.fn()),
+    ).rejects.toThrow(NotFoundException);
+  });
+
+  it('reads no events when authorize refuses the check', async () => {
+    const h = readHarness();
+    const findMany = jest.fn();
+    (h.prisma as unknown as { checkEvent: unknown }).checkEvent = { findMany };
+    const authorize = jest.fn(() => {
+      throw new ForbiddenException();
+    });
+
+    await expect(
+      h.service.evidence('member', 'check-1', authorize),
+    ).rejects.toThrow(ForbiddenException);
+    expect(findMany).not.toHaveBeenCalled();
+  });
+
+  it('requires an authorize callback', () => {
+    const h = readHarness();
+    // Type-level: no caller may skip requireCheckAccess.
+    const call = () =>
+      // @ts-expect-error authorize is required
+      h.service.evidence('member', 'check-1');
+    expect(call).toBeInstanceOf(Function);
   });
 });
