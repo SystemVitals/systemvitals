@@ -8,6 +8,7 @@ import type { FastifyRequest } from 'fastify';
 import { AccountEntitlementsService } from '../src/billing/account-entitlements.service';
 import { OrganizationsService } from '../src/organizations/organizations.service';
 import type { PrismaService } from '../src/prisma/prisma.service';
+import type { OAuthAccessTokenService } from '../src/oauth/oauth-access-token.service';
 import { ApiTokenStrategy } from '../src/tokens/api-token.strategy';
 import { hashToken } from '../src/tokens/token.util';
 
@@ -85,6 +86,7 @@ function apiTokenStrategy(prisma: PrismaClient): ApiTokenStrategy {
   return new ApiTokenStrategy(
     prisma as unknown as PrismaService,
     { verify: jest.fn() } as unknown as JwtService,
+    { validate: jest.fn() } as unknown as OAuthAccessTokenService,
   );
 }
 

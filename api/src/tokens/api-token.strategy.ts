@@ -7,6 +7,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { JwtService } from '@nestjs/jwt';
 import { hashToken } from './token.util';
 import type { ApiPrincipal, TokenCapability } from './api-principal';
+import { OAuthAccessTokenService } from '../oauth/oauth-access-token.service';
 import type { Prisma } from '@systemvitals/database';
 
 const TOKEN_CAPABILITIES: readonly TokenCapability[] = [
@@ -29,6 +30,7 @@ export class ApiTokenStrategy extends PassportStrategy(Strategy, 'api') {
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
+    private readonly oauth: OAuthAccessTokenService,
   ) {
     super();
   }
@@ -178,6 +180,10 @@ export class ApiTokenStrategy extends PassportStrategy(Strategy, 'api') {
 
     if (value.startsWith('svt_')) {
       return this.validateApiToken(value);
+    }
+
+    if (value.startsWith('svo_')) {
+      return this.oauth.validate(value);
     }
 
     let payload: { sub: string; email: string; act?: string };

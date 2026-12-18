@@ -3,6 +3,7 @@ import { JwtService } from '@nestjs/jwt';
 import type { FastifyRequest } from 'fastify';
 import { PrismaService } from '../prisma/prisma.service';
 import { ApiTokenStrategy } from './api-token.strategy';
+import type { OAuthAccessTokenService } from '../oauth/oauth-access-token.service';
 
 const NOW = new Date('2026-07-24T12:00:00.000Z');
 
@@ -84,9 +85,12 @@ function setup(token: TokenRecord | null = tokenRecord()) {
   const prisma = {
     $transaction: transaction,
   } as unknown as PrismaService;
-  const strategy = new ApiTokenStrategy(prisma, {
-    verify: jest.fn(),
-  } as unknown as JwtService);
+  const oauthValidate = jest.fn();
+  const strategy = new ApiTokenStrategy(
+    prisma,
+    { verify: jest.fn() } as unknown as JwtService,
+    { validate: oauthValidate } as unknown as OAuthAccessTokenService,
+  );
 
   return {
     strategy,
@@ -94,6 +98,7 @@ function setup(token: TokenRecord | null = tokenRecord()) {
     updateMany,
     queryRaw,
     transaction,
+    oauthValidate,
   };
 }
 
@@ -311,9 +316,11 @@ describe('ApiTokenStrategy', () => {
       apiToken: { update: tokenUpdate },
       user: { findUnique: userFindUnique },
     } as unknown as PrismaService;
-    const strategy = new ApiTokenStrategy(prisma, {
-      verify,
-    } as unknown as JwtService);
+    const strategy = new ApiTokenStrategy(
+      prisma,
+      { verify } as unknown as JwtService,
+      { validate: jest.fn() } as unknown as OAuthAccessTokenService,
+    );
 
     const principal = await strategy.validate(bearer('valid-session-jwt'));
 
@@ -341,7 +348,8 @@ describe('ApiTokenStrategy', () => {
 
     const principal = await strategy.validate(bearer('svt_valid'));
 
-    expect(principal.apiToken).toEqual(
+    expect(principal).toHaveProperty(
+      'apiToken',
       expect.objectContaining({
         capabilities: ['checks:read', 'checks:write'],
         legacyScopes: ['read'],
@@ -421,9 +429,11 @@ describe('ApiTokenStrategy', () => {
           callback(tx),
       ),
     } as unknown as PrismaService;
-    const strategy = new ApiTokenStrategy(prisma, {
-      verify: jest.fn(),
-    } as unknown as JwtService);
+    const strategy = new ApiTokenStrategy(
+      prisma,
+      { verify: jest.fn() } as unknown as JwtService,
+      { validate: jest.fn() } as unknown as OAuthAccessTokenService,
+    );
 
     await expect(
       strategy.validate(bearer('svt_racing_revoke')),
@@ -455,9 +465,11 @@ describe('ApiTokenStrategy', () => {
           callback(tx),
       ),
     } as unknown as PrismaService;
-    const strategy = new ApiTokenStrategy(prisma, {
-      verify: jest.fn(),
-    } as unknown as JwtService);
+    const strategy = new ApiTokenStrategy(
+      prisma,
+      { verify: jest.fn() } as unknown as JwtService,
+      { validate: jest.fn() } as unknown as OAuthAccessTokenService,
+    );
 
     await expect(strategy.validate(bearer('svt_racing'))).rejects.toThrow(
       new UnauthorizedException(
@@ -476,5 +488,21 @@ describe('ApiTokenStrategy', () => {
       },
       data: { lastUsedAt: expect.any(Date) as Date },
     });
+  });
+});
+
+describe('oauth bearer delegation', () => {
+  it('delegates svo_ bearers to OAuthAccessTokenService', async () => {
+    const { strategy, oauthValidate, transaction } = setup();
+    const principal = {
+      userId: 'user-1',
+      email: 'user@example.com',
+      authKind: 'oauth',
+      oauth: { grantId: 'g', scopes: ['health:read'] },
+    };
+    oauthValidate.mockResolvedValue(principal);
+    await expect(strategy.validate(bearer('svo_abc'))).resolves.toBe(principal);
+    expect(oauthValidate).toHaveBeenCalledWith('svo_abc');
+    expect(transaction).not.toHaveBeenCalled();
   });
 });

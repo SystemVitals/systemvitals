@@ -19,4 +19,10 @@ export type ApiTokenPrincipal = JwtUser & {
   apiToken: ApiTokenMetadata;
 };
 
-export type ApiPrincipal = SessionPrincipal | ApiTokenPrincipal;
+export type OAuthPrincipal = JwtUser & {
+  authKind: 'oauth';
+  oauth: { grantId: string; scopes: readonly ['health:read'] };
+};
+
+export type ApiPrincipal =
+  SessionPrincipal | ApiTokenPrincipal | OAuthPrincipal;

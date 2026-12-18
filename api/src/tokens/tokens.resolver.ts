@@ -37,6 +37,18 @@ export class ApiCredentialResolver {
       };
     }
 
+    if (principal.authKind === 'oauth') {
+      return {
+        authKind: 'oauth',
+        credentialMode: 'OAUTH',
+        capabilities: ['health:read'],
+        organizationId: null,
+        organizationName: null,
+        projectId: null,
+        projectName: null,
+      };
+    }
+
     const capabilities = new Set(principal.apiToken.capabilities);
     if (isAccountToken(principal)) {
       return {
