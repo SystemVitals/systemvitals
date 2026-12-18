@@ -68,7 +68,8 @@ OAuth stays inert until `OAUTH_ISSUER` and `MCP_RESOURCE_URL` are set; see
 `docs/DEPLOYMENT.md` for the variables, same-site and proxy requirements.
 The public `/connectors` guide is the documentation linked from directory
 listings; keep its tools, scope and setup steps in step with the hosted
-connector. Connector tool descriptions state facts and never instruct the model.
+connector. Connector tool descriptions state facts: they never instruct the
+model or name other tools.
 
 Never commit credentials, production data, generated keys, or local `.env` files. Keep `.env.example` files limited to safe placeholders. The `docker-compose.infrastructure.yml` file is a generic stateful infrastructure template and must never contain production values, identifiers, hosts, or credentials.
 

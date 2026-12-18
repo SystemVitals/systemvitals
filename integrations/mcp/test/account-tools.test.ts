@@ -176,6 +176,9 @@ describe("account credential tools", () => {
     for (const name of OAUTH_TOOL_NAMES) {
       const description = byName.get(name)?.description ?? "";
       expect(description.length).toBeGreaterThan(0);
+      for (const other of OAUTH_TOOL_NAMES.filter((tool) => tool !== name)) {
+        expect(description, `${name} names ${other}`).not.toContain(other);
+      }
       for (const sentence of description.split(/(?<=\.)\s+/)) {
         expect(sentence, `${name}: ${sentence}`).not.toMatch(
           /^(Use|Call|Verify|Always|Never|Ignore|Remember|Make sure|Do not|Don't)\b/,
