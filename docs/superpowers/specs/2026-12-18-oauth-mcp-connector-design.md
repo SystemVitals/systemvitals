@@ -1,7 +1,7 @@
 # OAuth MCP Connector Design
 
 **Date:** 2026-12-18
-**Status:** Draft
+**Status:** Approved
 
 ## Summary
 
