@@ -3,6 +3,7 @@ import type { FastifyRequest } from 'fastify';
 import { NonImpersonatedSessionGuard } from '../auth/account-session.guard';
 import type { JwtUser } from '../auth/jwt.strategy';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import type { ConnectedAppsService } from './connected-apps.service';
 import type { OAuthAuthorizationService } from './oauth-authorization.service';
 import { OAuthResolver } from './oauth.resolver';
 
@@ -18,8 +19,10 @@ describe('OAuthResolver', () => {
     approve: jest.fn(),
     deny: jest.fn(),
   };
+  const connectedApps = { list: jest.fn(), revoke: jest.fn() };
   const resolver = new OAuthResolver(
     authorization as unknown as OAuthAuthorizationService,
+    connectedApps as unknown as ConnectedAppsService,
   );
   const cookies = {
     sv_oauth_req1: 'secret-1',
@@ -89,6 +92,32 @@ describe('OAuthResolver', () => {
       'req1',
       'secret-1',
     );
+  });
+
+  it("lists the signed-in user's connected apps", async () => {
+    const apps = [
+      {
+        id: 'grant-1',
+        clientName: 'Claude',
+        clientHost: 'claude.ai',
+        scope: 'health:read',
+        createdAt: new Date('2026-12-18T12:00:00.000Z'),
+        lastUsedAt: null,
+      },
+    ];
+    connectedApps.list.mockResolvedValue(apps);
+
+    await expect(resolver.connectedApps(USER)).resolves.toBe(apps);
+    expect(connectedApps.list).toHaveBeenCalledWith('user-1');
+  });
+
+  it("revokes one of the signed-in user's connected apps", async () => {
+    connectedApps.revoke.mockResolvedValue(true);
+
+    await expect(resolver.revokeConnectedApp(USER, 'grant-1')).resolves.toBe(
+      true,
+    );
+    expect(connectedApps.revoke).toHaveBeenCalledWith('user-1', 'grant-1');
   });
 
   it('requires a non-impersonated account session for every operation', () => {

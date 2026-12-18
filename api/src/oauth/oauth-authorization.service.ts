@@ -140,8 +140,9 @@ function grantedScope(requested: string | undefined): string | null {
 /**
  * RFC 8707: clients may send the MCP URL, its origin, or either with a
  * trailing slash. Every accepted form is stored as the canonical URL.
+ * Absent means the canonical URL; anything else is null.
  */
-function canonicalResource(
+export function canonicalResource(
   requested: string | undefined,
   canonical: string,
 ): string | null {

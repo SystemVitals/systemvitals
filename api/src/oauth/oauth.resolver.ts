@@ -3,11 +3,13 @@ import type { FastifyRequest } from 'fastify';
 import { AccountSessionOnly } from '../auth/account-session.guard';
 import type { JwtUser } from '../auth/jwt.strategy';
 import { CurrentUser } from '../common/current-user.decorator';
+import { ConnectedAppsService } from './connected-apps.service';
 import {
   bindingCookieName,
   OAuthAuthorizationService,
 } from './oauth-authorization.service';
 import {
+  ConnectedAppModel,
   OAuthAuthorizationRequestModel,
   OAuthRedirect,
 } from './models/oauth.models';
@@ -22,13 +24,16 @@ function bindingSecret(
 }
 
 /**
- * Consent operations for the frontend page. Session only: PATs, OAuth
- * tokens and impersonated sessions are rejected.
+ * Consent and connected-app operations for the frontend. Session only:
+ * PATs, OAuth tokens and impersonated sessions are rejected.
  */
 @Resolver()
 @AccountSessionOnly()
 export class OAuthResolver {
-  constructor(private readonly authorization: OAuthAuthorizationService) {}
+  constructor(
+    private readonly authorization: OAuthAuthorizationService,
+    private readonly connected: ConnectedAppsService,
+  ) {}
 
   @Query(() => OAuthAuthorizationRequestModel)
   oauthAuthorizationRequest(
@@ -71,5 +76,19 @@ export class OAuthResolver {
         bindingSecret(request, id),
       ),
     };
+  }
+
+  @Query(() => [ConnectedAppModel])
+  connectedApps(@CurrentUser() user: JwtUser): Promise<ConnectedAppModel[]> {
+    return this.connected.list(user.userId);
+  }
+
+  /** False when the app is not the user's or was already revoked. */
+  @Mutation(() => Boolean)
+  revokeConnectedApp(
+    @CurrentUser() user: JwtUser,
+    @Args('id', { type: () => ID }) id: string,
+  ): Promise<boolean> {
+    return this.connected.revoke(user.userId, id);
   }
 }

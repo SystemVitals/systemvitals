@@ -65,3 +65,40 @@ export class OAuthRedirectError extends Error {
     this.state = state;
   }
 }
+
+/** RFC 6749 §5.2 error codes the token and revocation endpoints answer. */
+export type OAuthTokenErrorCode =
+  | 'invalid_request'
+  | 'invalid_grant'
+  | 'unsupported_grant_type'
+  | 'invalid_client';
+
+/** RFC 6749 §5.2 error response body. */
+export interface OAuthTokenErrorBody {
+  error: OAuthTokenErrorCode;
+  error_description?: string;
+}
+
+/**
+ * A token or revocation request the server refuses. `invalid_client` is a
+ * 401, everything else a 400. The description never echoes request input.
+ */
+export class OAuthTokenError extends Error {
+  readonly status: 400 | 401;
+  readonly error: OAuthTokenErrorCode;
+  readonly description?: string;
+
+  constructor(error: OAuthTokenErrorCode, description?: string) {
+    super(description ?? error);
+    this.name = 'OAuthTokenError';
+    this.error = error;
+    this.description = description;
+    this.status = error === 'invalid_client' ? 401 : 400;
+  }
+
+  toBody(): OAuthTokenErrorBody {
+    return this.description === undefined
+      ? { error: this.error }
+      : { error: this.error, error_description: this.description };
+  }
+}

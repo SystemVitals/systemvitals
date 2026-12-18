@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, Logger } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import { createHash } from 'crypto';
 import type { PrismaService } from '../prisma/prisma.service';
@@ -443,12 +443,19 @@ describe('OAuthAuthorizationService', () => {
     });
 
     it('still starts the request when pruning fails', async () => {
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => {});
       const { service, db } = setup();
       db.table.findMany.mockRejectedValueOnce(new Error('lock timeout'));
 
       const { requestId } = await service.start(authorizeQuery());
 
       expect(db.rows.has(requestId)).toBe(true);
+      expect(warn).toHaveBeenCalledWith(
+        'Pruning expired OAuth authorization requests failed',
+      );
+      warn.mockRestore();
     });
   });
 

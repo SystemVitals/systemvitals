@@ -1,7 +1,9 @@
 import {
+  Body,
   Controller,
   Get,
   NotFoundException,
+  Post,
   Req,
   Res,
   UseGuards,
@@ -21,7 +23,16 @@ import {
   readOAuthSettings,
   type OAuthSettings,
 } from './oauth-config';
-import { OAuthClientError, OAuthRedirectError } from './oauth-errors';
+import {
+  OAuthClientError,
+  OAuthRedirectError,
+  OAuthTokenError,
+} from './oauth-errors';
+import {
+  OAuthTokenService,
+  requiredParam,
+  type TokenForm,
+} from './oauth-token.service';
 
 /** RFC 8414 authorization server metadata. */
 export interface AuthorizationServerMetadata {
@@ -100,6 +111,22 @@ export function renderAuthorizeErrorPage(message: string): string {
 }
 
 /**
+ * The parsed form body, or an empty form when there is none. Parameter
+ * values are checked by the token service.
+ */
+function formBody(body: unknown): TokenForm {
+  return body !== null && typeof body === 'object' && !Array.isArray(body)
+    ? (body as TokenForm)
+    : {};
+}
+
+/**
+ * Claude's and ChatGPT's backends call the token and revocation endpoints
+ * for all their users from a few shared egress IPs.
+ */
+const SHARED_EGRESS_THROTTLE = { default: { limit: 600, ttl: 60_000 } };
+
+/**
  * OAuth 2.1 authorization server endpoints. Every route answers 404 while
  * OAuth is disabled (MCP_RESOURCE_URL or OAUTH_ISSUER unset).
  */
@@ -109,6 +136,7 @@ export class OAuthController {
   constructor(
     private readonly config: ConfigService,
     private readonly authorization: OAuthAuthorizationService,
+    private readonly tokens: OAuthTokenService,
   ) {}
 
   // Static and cheap; clients discover it from shared egress IPs.
@@ -163,6 +191,49 @@ export class OAuthController {
       bindingCookieOptions(settings.issuer),
     );
     await reply.redirect(started.consentUrl, 302);
+  }
+
+  /**
+   * RFC 6749 token endpoint (form-encoded): redeems an authorization code
+   * or rotates a refresh token.
+   */
+  @Throttle(SHARED_EGRESS_THROTTLE)
+  @Post('oauth/token')
+  token(@Body() body: unknown, @Res() reply: FastifyReply): Promise<void> {
+    return this.answer(reply, () => this.tokens.exchange(formBody(body)));
+  }
+
+  /**
+   * RFC 7009 revocation endpoint (form-encoded): revokes the grant behind
+   * an access or refresh token. Unknown tokens also get a 200.
+   */
+  @Throttle(SHARED_EGRESS_THROTTLE)
+  @Post('oauth/revoke')
+  revoke(@Body() body: unknown, @Res() reply: FastifyReply): Promise<void> {
+    return this.answer(reply, () =>
+      this.tokens.revoke(requiredParam(formBody(body), 'token')),
+    );
+  }
+
+  /**
+   * Sends what `work` resolves to with a 200, or an OAuthTokenError as the
+   * RFC 6749 §5.2 JSON error. Nothing here may be cached.
+   */
+  private async answer(
+    reply: FastifyReply,
+    work: () => Promise<unknown>,
+  ): Promise<void> {
+    void reply.header('cache-control', 'no-store');
+    this.settings();
+    let result: unknown;
+    try {
+      result = await work();
+    } catch (error) {
+      if (!(error instanceof OAuthTokenError)) throw error;
+      await reply.code(error.status).send(error.toBody());
+      return;
+    }
+    await reply.code(200).send(result);
   }
 
   private settings(): OAuthSettings {

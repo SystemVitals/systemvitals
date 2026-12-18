@@ -258,6 +258,15 @@ type CheckModel {
   tz: String
 }
 
+type ConnectedAppModel {
+  clientHost: String!
+  clientName: String!
+  createdAt: DateTime!
+  id: ID!
+  lastUsedAt: DateTime
+  scope: String!
+}
+
 input CreateApiTokenInput {
   capabilities: [String!]!
   expirationDays: Int
@@ -412,6 +421,7 @@ type Mutation {
   resendEmailChannelVerification(channelId: ID!): ChannelModel!
   resumeCheck(id: ID!): CheckModel!
   revokeApiToken(id: ID!): Boolean!
+  revokeConnectedApp(id: ID!): Boolean!
   revokeInvite(inviteId: ID!): Boolean!
   setCheckChannelEnabled(channelId: ID!, checkId: ID!, enabled: Boolean!): CheckModel!
   setPassword(currentPassword: String, newPassword: String!): Boolean!
@@ -522,6 +532,7 @@ type Query {
   checkBySlug(checkSlug: String!, orgSlug: String!, projectSlug: String!): CheckModel!
   checkEvidence(id: ID!): CheckEvidenceModel!
   checks(organizationId: ID, projectId: ID @deprecated(reason: "Use organizationId.")): [CheckModel!]!
+  connectedApps: [ConnectedAppModel!]!
   emailChannelVerificationPreview(token: String!): EmailVerificationPreviewModel!
   health: String!
   healthOverview(range: OverviewRange!, timeZone: String): HealthOverview!

@@ -1,4 +1,5 @@
 import fastifyCookie from '@fastify/cookie';
+import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   FastifyAdapter,
@@ -7,7 +8,12 @@ import {
 import { Test } from '@nestjs/testing';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { OAuthAuthorizationService } from './oauth-authorization.service';
-import { OAuthClientError, OAuthRedirectError } from './oauth-errors';
+import {
+  OAuthClientError,
+  OAuthRedirectError,
+  OAuthTokenError,
+} from './oauth-errors';
+import { OAuthTokenService } from './oauth-token.service';
 import { OAuthController, renderAuthorizeErrorPage } from './oauth.controller';
 
 const ISSUER = 'https://api.example.com';
@@ -15,11 +21,21 @@ const METADATA_PATH = '/.well-known/oauth-authorization-server';
 const AUTHORIZE_PATH = '/oauth/authorize';
 const CONSENT_URL = 'https://app.example.com/oauth/consent?request=req_-1';
 const REDIRECT = 'https://claude.ai/api/mcp/auth_callback';
+const TOKEN_PATH = '/oauth/token';
+const REVOKE_PATH = '/oauth/revoke';
+const FORM = { 'content-type': 'application/x-www-form-urlencoded' };
+
+/** A route handler, the target @Throttle() writes its metadata to. */
+function handler(name: keyof OAuthController): object {
+  return Object.getOwnPropertyDescriptor(OAuthController.prototype, name)
+    ?.value as object;
+}
 
 describe('OAuthController', () => {
   let app: NestFastifyApplication;
   let env: Record<string, string | undefined>;
   const authorization = { start: jest.fn() };
+  const tokens = { exchange: jest.fn(), revoke: jest.fn() };
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -33,6 +49,7 @@ describe('OAuthController', () => {
           useValue: { get: (key: string) => env[key] },
         },
         { provide: OAuthAuthorizationService, useValue: authorization },
+        { provide: OAuthTokenService, useValue: tokens },
       ],
     }).compile();
     app = moduleRef.createNestApplication<NestFastifyApplication>(
@@ -50,6 +67,8 @@ describe('OAuthController', () => {
       MCP_RESOURCE_URL: 'https://mcp.example.com/mcp',
     };
     authorization.start.mockReset();
+    tokens.exchange.mockReset();
+    tokens.revoke.mockReset();
   });
 
   afterAll(async () => {
@@ -197,12 +216,17 @@ describe('OAuthController', () => {
     });
 
     it('lets unexpected failures surface as a 500', async () => {
+      const logged = jest
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => {});
       authorization.start.mockRejectedValue(new Error('database down'));
 
       const response = await app.inject({ method: 'GET', url: AUTHORIZE_PATH });
 
       expect(response.statusCode).toBe(500);
       expect(response.headers.location).toBeUndefined();
+      expect(logged).toHaveBeenCalled();
+      logged.mockRestore();
     });
 
     it('returns 404 while OAuth is disabled', async () => {
@@ -222,6 +246,193 @@ describe('OAuthController', () => {
 
       expect(Reflect.getMetadata('THROTTLER:LIMITdefault', handler)).toBe(60);
       expect(Reflect.getMetadata('THROTTLER:TTLdefault', handler)).toBe(60_000);
+    });
+  });
+
+  describe('POST /oauth/token', () => {
+    const PAIR = {
+      access_token: 'svo_access',
+      token_type: 'Bearer',
+      expires_in: 3600,
+      refresh_token: 'svr_refresh',
+      scope: 'health:read',
+    };
+
+    it('exchanges the form-encoded grant and is never cached', async () => {
+      tokens.exchange.mockResolvedValue(PAIR);
+
+      const response = await app.inject({
+        method: 'POST',
+        url: TOKEN_PATH,
+        headers: FORM,
+        payload: `grant_type=authorization_code&code=svc_abc&code_verifier=${'v'.repeat(43)}&client_id=${encodeURIComponent('https://claude.ai/client.json')}&redirect_uri=${encodeURIComponent(REDIRECT)}`,
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.headers['content-type']).toMatch(/^application\/json/);
+      expect(response.headers['cache-control']).toBe('no-store');
+      expect(response.json()).toStrictEqual(PAIR);
+      expect(tokens.exchange).toHaveBeenCalledWith({
+        grant_type: 'authorization_code',
+        code: 'svc_abc',
+        code_verifier: 'v'.repeat(43),
+        client_id: 'https://claude.ai/client.json',
+        redirect_uri: REDIRECT,
+      });
+    });
+
+    it.each<[OAuthTokenError, number, Record<string, string>]>([
+      [
+        new OAuthTokenError('invalid_grant', 'Invalid authorization code'),
+        400,
+        {
+          error: 'invalid_grant',
+          error_description: 'Invalid authorization code',
+        },
+      ],
+      [
+        new OAuthTokenError('unsupported_grant_type'),
+        400,
+        { error: 'unsupported_grant_type' },
+      ],
+      [
+        new OAuthTokenError('invalid_client', 'client_id is required'),
+        401,
+        { error: 'invalid_client', error_description: 'client_id is required' },
+      ],
+    ])(
+      'answers %s with the RFC 6749 JSON error shape',
+      async (error, status, body) => {
+        tokens.exchange.mockRejectedValue(error);
+
+        const response = await app.inject({
+          method: 'POST',
+          url: TOKEN_PATH,
+          headers: FORM,
+          payload: 'grant_type=refresh_token&refresh_token=svr_x',
+        });
+
+        expect(response.statusCode).toBe(status);
+        expect(response.headers['content-type']).toMatch(/^application\/json/);
+        expect(response.headers['cache-control']).toBe('no-store');
+        expect(response.json()).toStrictEqual(body);
+      },
+    );
+
+    it('passes an empty form when the body is missing', async () => {
+      tokens.exchange.mockRejectedValue(
+        new OAuthTokenError('invalid_request', 'grant_type is required'),
+      );
+
+      const response = await app.inject({ method: 'POST', url: TOKEN_PATH });
+
+      expect(response.statusCode).toBe(400);
+      expect(response.json()).toStrictEqual({
+        error: 'invalid_request',
+        error_description: 'grant_type is required',
+      });
+      expect(tokens.exchange).toHaveBeenCalledWith({});
+    });
+
+    it('lets unexpected failures surface as an uncached 500', async () => {
+      const logged = jest
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => {});
+      tokens.exchange.mockRejectedValue(new Error('database down'));
+
+      const response = await app.inject({
+        method: 'POST',
+        url: TOKEN_PATH,
+        headers: FORM,
+        payload: 'grant_type=refresh_token&refresh_token=svr_x',
+      });
+
+      expect(response.statusCode).toBe(500);
+      expect(response.headers['cache-control']).toBe('no-store');
+      expect(response.body).not.toContain('svr_x');
+      expect(logged).toHaveBeenCalled();
+      logged.mockRestore();
+    });
+
+    it('token route allows shared egress IPs', () => {
+      expect(
+        Reflect.getMetadata('THROTTLER:LIMITdefault', handler('token')),
+      ).toBe(600);
+      expect(
+        Reflect.getMetadata('THROTTLER:TTLdefault', handler('token')),
+      ).toBe(60_000);
+    });
+  });
+
+  describe('POST /oauth/revoke', () => {
+    it('revokes the token and answers 200 with no body', async () => {
+      tokens.revoke.mockResolvedValue(undefined);
+
+      const response = await app.inject({
+        method: 'POST',
+        url: REVOKE_PATH,
+        headers: FORM,
+        payload: 'token=svr_refresh&token_type_hint=refresh_token',
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.body).toBe('');
+      expect(response.headers['cache-control']).toBe('no-store');
+      expect(tokens.revoke).toHaveBeenCalledWith('svr_refresh');
+    });
+
+    it.each([
+      ['a missing token', '', 'token is required'],
+      ['a repeated token', 'token=a&token=b', 'Repeated token parameter'],
+    ])(
+      'answers %s with invalid_request',
+      async (_name, payload, description) => {
+        const response = await app.inject({
+          method: 'POST',
+          url: REVOKE_PATH,
+          headers: FORM,
+          payload,
+        });
+
+        expect(response.statusCode).toBe(400);
+        expect(response.headers['cache-control']).toBe('no-store');
+        expect(response.json()).toStrictEqual({
+          error: 'invalid_request',
+          error_description: description,
+        });
+        expect(tokens.revoke).not.toHaveBeenCalled();
+      },
+    );
+
+    it('revoke route allows shared egress IPs', () => {
+      expect(
+        Reflect.getMetadata('THROTTLER:LIMITdefault', handler('revoke')),
+      ).toBe(600);
+      expect(
+        Reflect.getMetadata('THROTTLER:TTLdefault', handler('revoke')),
+      ).toBe(60_000);
+    });
+  });
+
+  describe('while OAuth is disabled', () => {
+    it.each([
+      ['GET', AUTHORIZE_PATH],
+      ['POST', TOKEN_PATH],
+      ['POST', REVOKE_PATH],
+    ] as const)('%s %s returns 404', async (method, url) => {
+      env.MCP_RESOURCE_URL = undefined;
+
+      const response = await app.inject({
+        method,
+        url,
+        headers: method === 'POST' ? FORM : {},
+        payload: method === 'POST' ? 'grant_type=refresh_token&token=x' : '',
+      });
+
+      expect(response.statusCode).toBe(404);
+      expect(authorization.start).not.toHaveBeenCalled();
+      expect(tokens.exchange).not.toHaveBeenCalled();
+      expect(tokens.revoke).not.toHaveBeenCalled();
     });
   });
 
