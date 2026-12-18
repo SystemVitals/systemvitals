@@ -25,6 +25,10 @@ class EnvVars {
   @IsOptional() @IsString() TELEGRAM_BOT_TOKEN?: string;
   @IsOptional() @IsString() TELEGRAM_WEBHOOK_SECRET?: string;
   @IsOptional() @IsString() TELEGRAM_WEBHOOK_URL?: string;
+  // OAuth connector for hosted MCP (optional — absent disables OAuth)
+  @IsOptional() @IsString() OAUTH_ISSUER?: string;
+  @IsOptional() @IsString() MCP_RESOURCE_URL?: string;
+  @IsOptional() @IsString() OAUTH_ALLOWED_CLIENT_HOSTS?: string;
 }
 
 export function validateEnv(config: Record<string, unknown>) {

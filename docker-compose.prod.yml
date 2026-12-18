@@ -13,6 +13,14 @@
 #   NEXT_PUBLIC_API_URL  — Public URL of the API (e.g. https://api.example.com)
 #   NEXT_PUBLIC_APP_URL  — Public URL of the frontend (e.g. https://app.example.com)
 #
+# Optional Claude/ChatGPT connector (see docs/DEPLOYMENT.md, "OAuth connector"):
+#   OAUTH_ISSUER         — API public origin (e.g. https://api.example.com); must equal
+#                          NEXT_PUBLIC_API_URL and SYSTEMVITALS_OAUTH_ISSUER
+#   MCP_RESOURCE_URL     — https://mcp.example.com/mcp (= SYSTEMVITALS_MCP_ORIGIN + /mcp)
+#   SYSTEMVITALS_MCP_ORIGIN — Public origin of the hosted MCP service (https://mcp.example.com)
+#   NEXT_PUBLIC_MCP_URL  — The same MCP URL, baked into the frontend at build time
+#   Start the MCP service with: --profile mcp
+#
 # Usage:
 #   docker compose -f docker-compose.prod.yml --env-file .env.production up -d
 #
@@ -71,6 +79,11 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       GOOGLE_CALLBACK_URL: ${GOOGLE_CALLBACK_URL:-}
+      # OAuth connector — inert (endpoints 404) unless OAUTH_ISSUER and
+      # MCP_RESOURCE_URL are both set.
+      OAUTH_ISSUER: ${OAUTH_ISSUER:-}
+      MCP_RESOURCE_URL: ${MCP_RESOURCE_URL:-}
+      OAUTH_ALLOWED_CLIENT_HOSTS: ${OAUTH_ALLOWED_CLIENT_HOSTS:-claude.ai,chatgpt.com}
     ports:
       - "8888:8888"
     depends_on:
@@ -101,6 +114,28 @@ services:
       # Worker talks directly to postgres + redis only; it does not call the
       # api and must not be blocked by api health (e.g. during api restarts).
 
+  # Hosted OAuth-only MCP endpoint for Claude and ChatGPT. Opt in with
+  # `--profile mcp`; release it after the API and before the frontend.
+  mcp:
+    profiles: ["mcp"]
+    build:
+      context: .
+      dockerfile: integrations/mcp/Dockerfile
+    restart: unless-stopped
+    environment:
+      SYSTEMVITALS_API_URL: ${SYSTEMVITALS_API_URL:-http://api:8888/graphql}
+      SYSTEMVITALS_MCP_ORIGIN: ${SYSTEMVITALS_MCP_ORIGIN:-https://mcp.example.com}
+      SYSTEMVITALS_OAUTH_ISSUER: ${SYSTEMVITALS_OAUTH_ISSUER:-https://api.example.com}
+      SYSTEMVITALS_MCP_PORT: "8787"
+      # Set to true behind a reverse proxy, only while the container port is
+      # not directly reachable.
+      SYSTEMVITALS_MCP_TRUST_PROXY: ${SYSTEMVITALS_MCP_TRUST_PROXY:-false}
+    ports:
+      - "8787:8787"
+    depends_on:
+      api:
+        condition: service_healthy
+
   frontend:
     build:
       context: ./frontend
@@ -114,6 +149,8 @@ services:
         # Baked into the bundle at build time — setting it only under
         # environment: below would NOT make the Google button appear.
         NEXT_PUBLIC_GOOGLE_AUTH_ENABLED: ${NEXT_PUBLIC_GOOGLE_AUTH_ENABLED:-false}
+        # Empty hides the Claude/ChatGPT card on /agents.
+        NEXT_PUBLIC_MCP_URL: ${NEXT_PUBLIC_MCP_URL:-}
         NEXT_PUBLIC_SENTRY_DSN: ${SENTRY_FRONTEND_DSN:-}
         NEXT_PUBLIC_SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-production}
     restart: unless-stopped

@@ -5,6 +5,7 @@
 // TokensResolver.
 import {
   ExecutionContext,
+  ForbiddenException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -30,6 +31,9 @@ export class ApiAuthGuard extends AuthGuard('api') {
         GqlExecutionContext.create(context).getInfo<GraphQLResolveInfo>()
           .fieldName;
       requireOperationAccess(user, operationName);
+    } else if (user.authKind === 'oauth') {
+      // The OAuth allowlist names GraphQL operations only; fail closed elsewhere.
+      throw new ForbiddenException();
     }
 
     return user as TUser;

@@ -206,6 +206,27 @@ type CheckEventModel {
   timestamp: DateTime!
 }
 
+type CheckEvidenceEvent {
+  responseTimeMs: Int
+  status: String!
+  statusCode: Int
+  timestamp: DateTime!
+}
+
+type CheckEvidenceModel {
+  events: [CheckEvidenceEvent!]!
+  expectedStatus: Int
+  graceSeconds: Int
+  id: ID!
+  intervalSeconds: Int
+  lastEventAt: DateTime
+  nextExpectedAt: DateTime
+  periodSeconds: Int
+  status: String!
+  timeoutMs: Int
+  type: String!
+}
+
 type CheckModel {
   """
   Optional instructions for AI agents on how to audit and fix the check. Never included in Telegram, email or Slack alerts.
@@ -235,6 +256,15 @@ type CheckModel {
   timeoutMs: Int
   type: String!
   tz: String
+}
+
+type ConnectedAppModel {
+  clientHost: String!
+  clientName: String!
+  createdAt: DateTime!
+  id: ID!
+  lastUsedAt: DateTime
+  scope: String!
 }
 
 input CreateApiTokenInput {
@@ -280,6 +310,59 @@ type EmailVerificationPreviewModel {
   status: String!
 }
 
+type HealthCheckBrokenTime {
+  brokenSeconds: Float!
+  check: HealthCheckRef!
+  longestOutageOngoing: Boolean!
+  longestOutageSeconds: Float!
+  ongoing: Boolean!
+  outageCount: Int!
+  uptimePercent: Float
+}
+
+type HealthCheckRef {
+  id: ID!
+  name: String!
+  organization: OverviewOrganization!
+  slug: String!
+  type: String!
+}
+
+type HealthNeedsFixing {
+  check: HealthCheckRef!
+
+  """LATE only: expected ping plus grace."""
+  downAt: DateTime
+
+  """DOWN HTTP checks: "HTTP <status code>" when one was returned."""
+  reason: String
+
+  """DOWN: when the open outage started. LATE: expected ping."""
+  since: DateTime!
+  state: BrokenState!
+}
+
+type HealthOverview {
+  buckets: [BrokenTimeBucket!]!
+  byOrganization: [OrganizationBrokenTime!]!
+  checkCount: Int!
+  checks: [HealthCheckBrokenTime!]!
+  needsFixing: [HealthNeedsFixing!]!
+  organizationCount: Int!
+  rangeEnd: DateTime!
+  rangeStart: DateTime!
+  summary: HealthOverviewSummary!
+}
+
+type HealthOverviewSummary {
+  brokenSeconds: Float!
+  longestOutage: HealthCheckBrokenTime
+  medianOutageSeconds: Float
+  ongoingCount: Int!
+  outageCount: Int!
+  uptimePercent: Float
+}
+
 type InviteModel {
   acceptUrl: String!
   createdAt: DateTime!
@@ -311,6 +394,7 @@ type MemberModel {
 
 type Mutation {
   acceptInvite(token: String!): MemberModel!
+  approveOAuthAuthorization(id: ID!): OAuthRedirect!
   connectTelegramChannel(organizationId: ID, projectId: ID @deprecated(reason: "Use organizationId."), token: String!): ChannelModel!
   createActiveCheck(agentInstructions: String, description: String, expectedStatus: Int, intervalSeconds: Int!, method: String, name: String!, organizationId: ID, projectId: ID @deprecated(reason: "Use organizationId."), target: String!, timeoutMs: Int!, type: String!): CheckModel!
   createApiToken(name: String!, scopes: [String!]!): ApiTokenCreateResult!
@@ -326,6 +410,7 @@ type Mutation {
   deleteCheck(id: ID!): Boolean!
   deleteOrganization(organizationId: ID!): Boolean!
   deleteStatusPage(id: ID!): Boolean!
+  denyOAuthAuthorization(id: ID!): OAuthRedirect!
   inviteMember(email: String!, organizationId: ID!, role: String!): InviteModel!
   leaveOrganization(organizationId: ID!): Boolean!
   moveCheck(checkId: ID!, destinationOrganizationId: ID, destinationProjectId: ID @deprecated(reason: "Use destinationOrganizationId.")): CheckModel!
@@ -336,6 +421,7 @@ type Mutation {
   resendEmailChannelVerification(channelId: ID!): ChannelModel!
   resumeCheck(id: ID!): CheckModel!
   revokeApiToken(id: ID!): Boolean!
+  revokeConnectedApp(id: ID!): Boolean!
   revokeInvite(inviteId: ID!): Boolean!
   setCheckChannelEnabled(channelId: ID!, checkId: ID!, enabled: Boolean!): CheckModel!
   setPassword(currentPassword: String, newPassword: String!): Boolean!
@@ -346,6 +432,18 @@ type Mutation {
   updateOrganizationSlug(organizationId: ID!, slug: String!): OrganizationModel!
   updateStatusPage(brandingJson: String, checkIds: [ID!], id: ID!, title: String): StatusPageModel!
   verifyEmailChannel(token: String!): EmailVerificationConfirmationModel!
+}
+
+type OAuthAuthorizationRequestModel {
+  clientHost: String!
+  clientName: String!
+  expiresAt: DateTime!
+  id: ID!
+  scope: String!
+}
+
+type OAuthRedirect {
+  redirectUrl: String!
 }
 
 type OrganizationBrokenTime {
@@ -432,13 +530,17 @@ type Query {
   check(id: ID!): CheckModel!
   checkByOrganizationSlug(checkSlug: String!, orgSlug: String!): CheckModel!
   checkBySlug(checkSlug: String!, orgSlug: String!, projectSlug: String!): CheckModel!
+  checkEvidence(id: ID!): CheckEvidenceModel!
   checks(organizationId: ID, projectId: ID @deprecated(reason: "Use organizationId.")): [CheckModel!]!
+  connectedApps: [ConnectedAppModel!]!
   emailChannelVerificationPreview(token: String!): EmailVerificationPreviewModel!
   health: String!
+  healthOverview(range: OverviewRange!, timeZone: String): HealthOverview!
   invitePreview(token: String!): InvitePreviewModel!
   managedTelegramBot: ManagedTelegramBotModel!
   me: UserModel!
   mySubscription: SubscriptionStatus!
+  oauthAuthorizationRequest(id: ID!): OAuthAuthorizationRequestModel!
   organizationCheckAllowance(organizationId: ID!): OrganizationCheckAllowance!
   organizationInvites(organizationId: ID!): [InviteModel!]!
   organizationMembers(organizationId: ID!): [MemberModel!]!

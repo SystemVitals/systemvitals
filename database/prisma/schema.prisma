@@ -70,6 +70,8 @@ model User {
   sentInvites              Invite[]
   checkoutCleanupIntents   CheckoutCleanupIntent[]
   checkoutOperations       CheckoutOperation[]
+  oauthGrants              OAuthGrant[]
+  oauthAuthorizationRequests OAuthAuthorizationRequest[]
 
   @@map("users")
 }
@@ -196,6 +198,75 @@ model ApiToken {
   createdAt                DateTime  @default(now()) @map("created_at")
 
   @@map("api_tokens")
+}
+
+enum OAuthTokenKind {
+  ACCESS
+  REFRESH
+}
+
+model OAuthGrant {
+  id         String       @id @default(cuid())
+  userId     String       @map("user_id")
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  clientId   String       @map("client_id")
+  clientName String       @map("client_name")
+  clientHost String       @map("client_host")
+  scope      String
+  resource   String
+  createdAt  DateTime     @default(now()) @map("created_at")
+  lastUsedAt DateTime?    @map("last_used_at")
+  revokedAt  DateTime?    @map("revoked_at")
+  tokens     OAuthToken[]
+
+  @@index([userId])
+  @@map("oauth_grants")
+}
+
+model OAuthAuthorizationRequest {
+  // Random base64url (32 bytes), generated in code.
+  id            String    @id
+  bindingHash   String    @map("binding_hash")
+  clientId      String    @map("client_id")
+  clientName    String    @map("client_name")
+  clientHost    String    @map("client_host")
+  redirectUri   String    @map("redirect_uri")
+  state         String
+  codeChallenge String    @map("code_challenge")
+  scope         String
+  resource      String
+  expiresAt     DateTime  @map("expires_at")
+  // Set on approval.
+  userId        String?   @map("user_id")
+  user          User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash      String?   @unique @map("code_hash")
+  codeExpiresAt DateTime? @map("code_expires_at")
+  // Approved or denied.
+  decidedAt     DateTime? @map("decided_at")
+  // Set when the code is redeemed.
+  exchangedAt   DateTime? @map("exchanged_at")
+  grantId       String?   @map("grant_id")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  @@index([expiresAt])
+  @@map("oauth_authorization_requests")
+}
+
+model OAuthToken {
+  id           String         @id @default(cuid())
+  grantId      String         @map("grant_id")
+  grant        OAuthGrant     @relation(fields: [grantId], references: [id], onDelete: Cascade)
+  kind         OAuthTokenKind
+  tokenHash    String         @unique @map("token_hash")
+  expiresAt    DateTime       @map("expires_at")
+  // Refresh tokens only.
+  rotatedAt    DateTime?      @map("rotated_at")
+  // Refresh token issued by rotation.
+  replacedById String?        @map("replaced_by_id")
+  createdAt    DateTime       @default(now()) @map("created_at")
+
+  @@index([grantId])
+  @@map("oauth_tokens")
 }
 
 model Check {

@@ -20,6 +20,13 @@ const SCOPED_TOKEN_OPERATIONS = new Set([
   'deleteCheck',
 ]);
 
+export const OAUTH_HEALTH_OPERATIONS: ReadonlySet<string> = new Set([
+  'apiCredential',
+  'accountDownChecks',
+  'healthOverview',
+  'checkEvidence',
+]);
+
 const SESSION_ONLY_OPERATIONS = new Set([
   'telegramConnectionPreview',
   'connectTelegramChannel',
@@ -27,6 +34,7 @@ const SESSION_ONLY_OPERATIONS = new Set([
   'organizationCheckAllowance',
   'accountOverview',
   'accountDownChecks',
+  'healthOverview',
 ]);
 
 const ACCOUNT_TOKEN_OPERATIONS = new Set([
@@ -37,6 +45,8 @@ const ACCOUNT_TOKEN_OPERATIONS = new Set([
   'organizationCheckAllowance',
   'accountOverview',
   'accountDownChecks',
+  'healthOverview',
+  'checkEvidence',
   'me',
   'projects',
   'mySubscription',
@@ -81,6 +91,15 @@ export function requireOperationAccess(
   principal: ApiPrincipal,
   operationName: string,
 ): void {
+  if (principal.authKind === 'oauth') {
+    if (!OAUTH_HEALTH_OPERATIONS.has(operationName)) {
+      throw new ForbiddenException(
+        'OAuth credential cannot access this operation',
+      );
+    }
+    return;
+  }
+
   if (principal.authKind === 'session') return;
 
   if (isAccountToken(principal)) {
@@ -113,6 +132,10 @@ export function requireCheckAccess(
   capability: TokenCapability,
   projectId: string,
 ): void {
+  if (principal.authKind === 'oauth') {
+    if (capability === 'checks:read') return;
+    throw new ForbiddenException(`Missing capability: ${capability}`);
+  }
   if (principal.authKind === 'session' || isAccountToken(principal)) return;
 
   const token = principal.apiToken;

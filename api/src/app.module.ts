@@ -28,12 +28,23 @@ import { AdminModule } from './admin/admin.module';
 import { TelegramModule } from './telegram/telegram.module';
 import { WorkspacesModule } from './workspaces/workspaces.module';
 import { OverviewModule } from './overview/overview.module';
+import { OAuthModule } from './oauth/oauth.module';
 
 const PUBLIC_ONLY_SCHEMA_TYPES = new Set([
   'ApiCredential',
   'ManagedTelegramBotModel',
   'TelegramConnectionPreviewModel',
   'BillingLink',
+  'CheckEvidenceEvent',
+  'CheckEvidenceModel',
+  'ConnectedAppModel',
+  'HealthCheckBrokenTime',
+  'HealthCheckRef',
+  'HealthNeedsFixing',
+  'HealthOverview',
+  'HealthOverviewSummary',
+  'OAuthAuthorizationRequestModel',
+  'OAuthRedirect',
 ]);
 
 function isolateAdminSchema(schema: GraphQLSchema): GraphQLSchema {
@@ -84,6 +95,7 @@ export function graphqlSchemaDestination(
         BillingModule,
         TelegramModule,
         OverviewModule,
+        OAuthModule,
       ],
     }),
     GraphQLModule.forRoot<ApolloDriverConfig>({
@@ -117,6 +129,7 @@ export function graphqlSchemaDestination(
     AdminModule,
     TelegramModule,
     OverviewModule,
+    OAuthModule,
   ],
 })
 export class AppModule {}

@@ -32,11 +32,13 @@ vi.mock("@/lib/auth-context", () => ({
 }));
 
 import SignupPage from "./page";
+import { takePostLoginPath } from "@/lib/post-login";
 
 describe("SignupPage", () => {
   beforeEach(() => {
     setSearchParams(new URLSearchParams(""));
     mockPush.mockClear();
+    sessionStorage.clear();
     mockSignup.mockReset().mockResolvedValue(undefined);
   });
 
@@ -44,6 +46,32 @@ describe("SignupPage", () => {
     render(<SignupPage />);
     const link = screen.getByRole("link", { name: /continue with google/i });
     expect(link).toHaveAttribute("href", "http://localhost:8888/auth/google");
+  });
+
+  it("remembers a safe next before the Google round trip", async () => {
+    setSearchParams(new URLSearchParams("next=/oauth/consent?request=abc"));
+    render(<SignupPage />);
+    const link = screen.getByRole("link", { name: /continue with google/i });
+    link.addEventListener("click", (e) => e.preventDefault());
+    fireEvent.click(link);
+    expect(takePostLoginPath()).toBe("/oauth/consent?request=abc");
+  });
+
+  it("remembers nothing when there is no next", () => {
+    render(<SignupPage />);
+    const link = screen.getByRole("link", { name: /continue with google/i });
+    link.addEventListener("click", (e) => e.preventDefault());
+    fireEvent.click(link);
+    expect(takePostLoginPath()).toBeNull();
+  });
+
+  it("carries next on the Sign in link", () => {
+    setSearchParams(new URLSearchParams("next=/oauth/consent?request=abc"));
+    render(<SignupPage />);
+    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+      "href",
+      "/login?next=%2Foauth%2Fconsent%3Frequest%3Dabc",
+    );
   });
 
   it("links to the Terms and Privacy Policy before account creation", () => {

@@ -21,7 +21,7 @@ flowchart LR
 - **API**: NestJS service that provides GraphQL management operations, REST authentication, heartbeat ingestion, health endpoints, and webhook handling.
 - **Database**: Prisma schema package shared by the API and worker; PostgreSQL stores users, organizations, internal projects, checks, events, notification channels, and status pages.
 - **Worker**: BullMQ consumers schedule active probes, detect missed heartbeats, and deliver transition notifications to each check's selected channels.
-- **MCP integration**: an external API client for supported management tasks.
+- **MCP integration**: an external API client for supported management tasks, plus an optional hosted OAuth-only endpoint for Claude and ChatGPT.
 
 ## Organization workspace facade
 
@@ -160,6 +160,31 @@ BillingService and return hosted Stripe URLs; they do not directly complete
 payment or subscription changes. Legacy and scoped credential permissions stay
 compatible. MCP registers its additional account catalog only for ACCOUNT mode.
 
+## OAuth connector for Claude and ChatGPT
+
+The API is the OAuth authorization server. A separate hosted MCP service is the
+resource server on its own origin. Both live in one first-party trust domain: the
+MCP service forwards the caller's `svo_` access token to the API's `/graphql`,
+and the API accepts it only for a fixed read-only operation allowlist under the
+single `health:read` scope.
+
+```
+Claude / ChatGPT ──OAuth──▶ api.example.com        (authorization server)
+        │                    /.well-known/oauth-authorization-server
+        │                    GET  /oauth/authorize ─▶ app.example.com/oauth/consent
+        │                    POST /oauth/token
+        │                    POST /oauth/revoke
+        │
+        └──MCP (Bearer)──▶ mcp.example.com         (resource server)
+                             /.well-known/oauth-protected-resource[/mcp]
+                             POST /mcp ──GraphQL + same Bearer──▶ api /graphql
+```
+
+Clients identify themselves with a Client ID Metadata Document URL whose host is
+on an allowlist. The user approves a request on the consent page after signing
+in; the decision is bound to the browser that started the flow by a short-lived
+host-only cookie. Users review and revoke connected apps under Account.
+
 ## Deployment boundaries
 
-The API and worker share PostgreSQL and Redis but are deployed separately from the frontend. The API and worker Dockerfiles use the repository root as their build context because both consume the database package. The frontend Dockerfile uses `frontend/` as its build context. See [deployment](DEPLOYMENT.md) for the supported self-hosting and zero-downtime topologies.
+The API and worker share PostgreSQL and Redis but are deployed separately from the frontend. The API and worker Dockerfiles use the repository root as their build context because both consume the database package. The optional hosted MCP image also builds from the repository root (`-f integrations/mcp/Dockerfile .`). The frontend Dockerfile uses `frontend/` as its build context. See [deployment](DEPLOYMENT.md) for the supported self-hosting and zero-downtime topologies.

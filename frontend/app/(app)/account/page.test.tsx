@@ -1,6 +1,9 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, it, expect, vi } from "vitest";
 
+vi.mock("@/components/app/connected-apps", () => ({
+  ConnectedAppsSection: () => <section aria-label="Connected apps" />,
+}));
 vi.mock("@/components/app/personal-access-tokens", () => ({
   PersonalAccessTokensSection: () => <section aria-label="Personal access tokens"><button>Create personal access token</button></section>,
 }));
@@ -27,6 +30,11 @@ import AccountPage from "./page";
 describe("AccountPage", () => {
   beforeEach(() => {
     setPassword.mockClear();
+  });
+
+  it("renders the connected apps section", () => {
+    render(<AccountPage />);
+    expect(screen.getByRole("region", { name: "Connected apps" })).toBeInTheDocument();
   });
 
   it("omits the current-password field for a Google-only user", () => {

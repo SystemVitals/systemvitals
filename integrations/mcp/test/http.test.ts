@@ -20,7 +20,7 @@ const gql = vi.fn<Gql>(async (query) =>
   query.includes("apiCredential")
     ? { apiCredential: credential }
     : query.includes("CheckEvidence")
-      ? { check: { id: "c-1", status: "DOWN", events: [{ statusCode: 503 }] } }
+      ? { checkEvidence: { id: "c-1", status: "DOWN", events: [{ statusCode: 503 }] } }
       : { accountDownChecks: [{ id: "c-1", name: "Checkout" }] },
 );
 

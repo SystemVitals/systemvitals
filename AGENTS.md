@@ -56,6 +56,17 @@ account credentials. Scoped and legacy token access stays compatible. MCP accoun
 tools are registered only for ACCOUNT credentials; hosted Stripe pages complete
 billing changes. Token secrets bypass Apollo caching and are displayed only once.
 
+OAuth connector access lets Claude and ChatGPT read health data. Tokens carry
+only the `health:read` scope and an explicit operation allowlist; those
+operations return slim types only, never `CheckModel`. Clients are identified by
+a Client ID Metadata Document (CIMD) URL whose host is in
+`OAUTH_ALLOWED_CLIENT_HOSTS`. Consent is browser-bound: a host-only cookie on the
+issuer host ties the decision to the browser that began the flow. Only sessions
+may approve consent or manage connected apps. The
+hosted MCP endpoint (`integrations/mcp/cli/hosted.ts`) accepts only `svo_` tokens.
+OAuth stays inert until `OAUTH_ISSUER` and `MCP_RESOURCE_URL` are set; see
+`docs/DEPLOYMENT.md` for the variables, same-site and proxy requirements.
+
 Never commit credentials, production data, generated keys, or local `.env` files. Keep `.env.example` files limited to safe placeholders. The `docker-compose.infrastructure.yml` file is a generic stateful infrastructure template and must never contain production values, identifiers, hosts, or credentials.
 
 Keep pull requests focused, add tests for behavior changes, and update public documentation when a user-visible workflow, deployment contract, or API changes.

@@ -5,6 +5,7 @@ import {
   FastifyAdapter,
   NestFastifyApplication,
 } from '@nestjs/platform-fastify';
+import fastifyCookie from '@fastify/cookie';
 import helmet from '@fastify/helmet';
 import type { FastifyInstance } from 'fastify';
 import { AppModule } from './app.module';
@@ -204,6 +205,15 @@ export async function buildApp(): Promise<NestFastifyApplication> {
   );
   // Register helmet on the underlying Fastify instance
   await app.register(helmet, { contentSecurityPolicy: false });
+  // Unsigned cookies: the OAuth browser-binding cookie holds a random secret
+  // whose hash is stored server-side. @fastify/cookie is pinned to 11.1.0:
+  // 11.1.1+ load the ESM-only cookie@2, which Jest's CommonJS runtime cannot
+  // import, so every e2e suite that calls buildApp() would fail.
+  await app.register(fastifyCookie);
+  // Form bodies (OAuth /oauth/token and /oauth/revoke) need no plugin: the
+  // Nest Fastify adapter registers its own application/x-www-form-urlencoded
+  // parser at init (fast-querystring, as @fastify/formbody uses), and adding
+  // @fastify/formbody fails with FST_ERR_CTP_ALREADY_PRESENT.
   registerTelegramWebhookAuthentication(
     app.getHttpAdapter().getInstance(),
     app.get(TelegramBotClient),

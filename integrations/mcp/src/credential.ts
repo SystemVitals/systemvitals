@@ -1,10 +1,10 @@
 import type { Gql } from "./gql.js";
 import { tools, type ToolDef } from "./tools.js";
-import { accountTools } from './account-tools.js';
+import { accountTools, OAUTH_TOOL_NAMES } from './account-tools.js';
 
 export type Credential = {
-  authKind: "session" | "api-token";
-  credentialMode: "SESSION" | "LEGACY_BROAD" | "PROJECT_SCOPED" | "ACCOUNT";
+  authKind: "session" | "api-token" | "oauth";
+  credentialMode: "SESSION" | "LEGACY_BROAD" | "PROJECT_SCOPED" | "ACCOUNT" | "OAUTH";
   capabilities: readonly string[];
   organizationId: string | null;
   organizationName: string | null;
@@ -85,6 +85,19 @@ export async function fetchCredential(gql: Gql): Promise<Credential> {
 export function toolsForCredential(
   credential: Credential,
 ): readonly ToolDef[] {
+  if (credential.credentialMode === 'OAUTH') {
+    if (credential.authKind !== 'oauth' ||
+      credential.capabilities.length !== 1 ||
+      credential.capabilities[0] !== 'health:read' ||
+      credential.organizationId !== null || credential.projectId !== null) {
+      throw new Error('Invalid OAuth credential metadata.');
+    }
+    return OAUTH_TOOL_NAMES.map((name) => {
+      const definition = accountTools.find((tool) => tool.name === name);
+      if (!definition) throw new Error(`MCP tool definition missing: ${name}`);
+      return definition;
+    });
+  }
   if (credential.credentialMode === 'ACCOUNT') {
     if (credential.authKind !== 'api-token' ||
       !credential.capabilities.includes('account:manage') ||

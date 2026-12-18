@@ -30,6 +30,9 @@ describe("legal pages", () => {
       screen.getAllByRole("link", { name: "support@systemvitals.link" }).length
     ).toBeGreaterThan(0);
     expect(document.body.textContent).toMatch(
+      /apps you connect through OAuth, such as Claude or ChatGPT, receive only the health data you approve\. you can revoke them under Account/i
+    );
+    expect(document.body.textContent).toMatch(
       /Telegram destination identifiers, titles, and topic identifiers/i
     );
     expect(document.body.textContent).toMatch(

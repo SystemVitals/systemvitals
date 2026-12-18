@@ -39,7 +39,10 @@ function setup(query = "", checks = [check]) {
   );
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
 
 describe("AI agents", () => {
   it("limits the live prompt to the selected check and leaves identifiers out of chat snapshots", async () => {
@@ -76,5 +79,24 @@ describe("AI agents", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Connect Gemini CLI" }));
     expect(await screen.findByLabelText("Token name")).toHaveValue("Gemini CLI");
+  });
+
+  it("shows the hosted connector card when NEXT_PUBLIC_MCP_URL is set", () => {
+    vi.stubEnv("NEXT_PUBLIC_MCP_URL", "https://mcp.example.test/mcp");
+    setup();
+    expect(screen.getByText("Claude and ChatGPT")).toBeInTheDocument();
+    expect(screen.getByText("https://mcp.example.test/mcp")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Copy MCP URL" })).toBeInTheDocument();
+    expect(screen.getByText(/Settings → Connectors → Add custom connector/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Settings → Apps → Create, with OAuth authentication/),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/depends on your ChatGPT plan and workspace settings/)).toBeInTheDocument();
+  });
+
+  it("hides the connector card when NEXT_PUBLIC_MCP_URL is unset", () => {
+    vi.stubEnv("NEXT_PUBLIC_MCP_URL", "");
+    setup();
+    expect(screen.queryByText("Claude and ChatGPT")).not.toBeInTheDocument();
   });
 });

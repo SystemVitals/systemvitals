@@ -92,6 +92,10 @@ jobs:
         run: npx tsc --noEmit
         working-directory: api
 
+      - name: Unit test api
+        run: npm test
+        working-directory: api
+
       - name: E2E test api
         run: npm run test:e2e
         working-directory: api
@@ -170,6 +174,9 @@ jobs:
             --build-arg NEXT_PUBLIC_APP_URL=http://localhost:9999 \
             --build-arg NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=false \
             frontend
+
+      - name: Build mcp image
+        run: docker build -f integrations/mcp/Dockerfile -t systemvitals-mcp:ci .
 
       - name: Inspect and smoke-test images
         env:

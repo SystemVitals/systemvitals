@@ -1,5 +1,9 @@
 import { ForbiddenException } from '@nestjs/common';
-import type { ApiPrincipal, ApiTokenMetadata } from './api-principal';
+import type {
+  ApiPrincipal,
+  ApiTokenMetadata,
+  OAuthPrincipal,
+} from './api-principal';
 import { requireCheckAccess, requireOperationAccess } from './token-policy';
 
 function sessionPrincipal(): ApiPrincipal {
@@ -271,5 +275,60 @@ describe('requireOperationAccess', () => {
     }).toThrow(
       new ForbiddenException('Scoped credential cannot access this operation'),
     );
+  });
+});
+
+describe('oauth health:read policy', () => {
+  const oauth = (): OAuthPrincipal => ({
+    userId: 'user-1',
+    email: 'user@example.com',
+    authKind: 'oauth',
+    oauth: { grantId: 'grant-1', scopes: ['health:read'] },
+  });
+  it.each([
+    'apiCredential',
+    'accountDownChecks',
+    'healthOverview',
+    'checkEvidence',
+  ])('oauth may call %s', (operation) => {
+    expect(() => requireOperationAccess(oauth(), operation)).not.toThrow();
+  });
+  it.each([
+    'check',
+    'checks',
+    'events',
+    'me',
+    'accountOverview',
+    'createCheck',
+    'createBillingCheckout',
+    'apiTokens',
+  ])('oauth is forbidden from %s', (operation) => {
+    expect(() => requireOperationAccess(oauth(), operation)).toThrow(
+      new ForbiddenException('OAuth credential cannot access this operation'),
+    );
+  });
+  it('oauth cannot write checks', () => {
+    expect(() => requireCheckAccess(oauth(), 'checks:write', 'p')).toThrow(
+      ForbiddenException,
+    );
+  });
+  it('oauth can read checks', () => {
+    expect(() => requireCheckAccess(oauth(), 'checks:read', 'p')).not.toThrow();
+  });
+  it.each(['healthOverview', 'checkEvidence'])(
+    'account PAT may call %s',
+    (operation) => {
+      const account = apiTokenPrincipal({
+        projectId: null,
+        capabilities: ['account:manage'],
+        legacyScopes: [],
+      });
+      expect(() => requireOperationAccess(account, operation)).not.toThrow();
+    },
+  );
+  it('scoped token cannot call healthOverview', () => {
+    expect(() =>
+      requireOperationAccess(apiTokenPrincipal(), 'healthOverview'),
+    ).toThrow(new ForbiddenException('Account session required'));
   });
 });

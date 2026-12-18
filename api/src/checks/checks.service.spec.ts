@@ -1795,3 +1795,81 @@ describe('ChecksService move', () => {
     expect(h.tx.statusPage.update).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('ChecksService evidence', () => {
+  it('returns at most 20 events without error or sourceIp', async () => {
+    const h = readHarness();
+    const prismaWithEvents = h.prisma as unknown as {
+      checkEvent: { findMany: jest.Mock };
+    };
+    prismaWithEvents.checkEvent = {
+      findMany: jest.fn().mockResolvedValue([
+        {
+          timestamp: new Date('2026-11-04T09:00:00Z'),
+          status: 'DOWN',
+          responseTimeMs: 12,
+          statusCode: 503,
+        },
+      ]),
+    };
+
+    const authorize = jest.fn();
+
+    const evidence = await h.service.evidence('member', 'check-1', authorize);
+
+    expect(authorize).toHaveBeenCalledWith('project-a');
+
+    expect(prismaWithEvents.checkEvent.findMany).toHaveBeenCalledWith({
+      where: { checkId: 'check-1' },
+      orderBy: { timestamp: 'desc' },
+      take: 20,
+      select: {
+        timestamp: true,
+        status: true,
+        responseTimeMs: true,
+        statusCode: true,
+      },
+    });
+    expect(evidence.id).toBe('check-1');
+    expect(evidence.events).toEqual([
+      {
+        timestamp: new Date('2026-11-04T09:00:00Z'),
+        status: 'DOWN',
+        responseTimeMs: 12,
+        statusCode: 503,
+      },
+    ]);
+    expect(JSON.stringify(evidence)).not.toMatch(/error|sourceIp|target/);
+  });
+
+  it('throws NotFoundException outside the user memberships', async () => {
+    const h = readHarness();
+    h.prisma.membership.findUnique.mockResolvedValue(null);
+    await expect(
+      h.service.evidence('stranger', 'check-1', jest.fn()),
+    ).rejects.toThrow(NotFoundException);
+  });
+
+  it('reads no events when authorize refuses the check', async () => {
+    const h = readHarness();
+    const findMany = jest.fn();
+    (h.prisma as unknown as { checkEvent: unknown }).checkEvent = { findMany };
+    const authorize = jest.fn(() => {
+      throw new ForbiddenException();
+    });
+
+    await expect(
+      h.service.evidence('member', 'check-1', authorize),
+    ).rejects.toThrow(ForbiddenException);
+    expect(findMany).not.toHaveBeenCalled();
+  });
+
+  it('requires an authorize callback', () => {
+    const h = readHarness();
+    // Type-level: no caller may skip requireCheckAccess.
+    const call = () =>
+      // @ts-expect-error authorize is required
+      h.service.evidence('member', 'check-1');
+    expect(call).toBeInstanceOf(Function);
+  });
+});

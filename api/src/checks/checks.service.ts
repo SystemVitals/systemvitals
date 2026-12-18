@@ -21,8 +21,11 @@ import {
   type CheckUpdateInput,
 } from './check-update';
 import type { CheckModel } from './check.model';
+import type { CheckEvidenceModel } from './check-evidence.model';
+import { nextExpectedAt } from './next-expected';
 
 const CREATOR_STABILITY_RETRIES = 3;
+const EVIDENCE_EVENT_LIMIT = 20;
 
 class CreatorChangedDuringCheckOperation extends Error {}
 
@@ -894,5 +897,52 @@ export class ChecksService {
       orderBy: { timestamp: 'desc' },
       take: limit,
     });
+  }
+
+  /**
+   * Operational facts for OAuth clients: no target, ping slug, runbook, event
+   * error or source address. A check outside the user's organizations looks
+   * the same as a missing one. `authorize` (the caller's requireCheckAccess)
+   * runs before any event is read and is required so no caller can skip it.
+   */
+  async evidence(
+    userId: string,
+    checkId: string,
+    authorize: (projectId: string) => void,
+  ): Promise<CheckEvidenceModel> {
+    let check: Awaited<ReturnType<ChecksService['findOne']>>;
+    try {
+      check = await this.findOne(userId, checkId);
+    } catch (error) {
+      if (error instanceof ForbiddenException) {
+        throw new NotFoundException('Check not found');
+      }
+      throw error;
+    }
+    authorize(check.projectId);
+    const events = await this.prisma.checkEvent.findMany({
+      where: { checkId: check.id },
+      orderBy: { timestamp: 'desc' },
+      take: EVIDENCE_EVENT_LIMIT,
+      select: {
+        timestamp: true,
+        status: true,
+        responseTimeMs: true,
+        statusCode: true,
+      },
+    });
+    return {
+      id: check.id,
+      type: check.type,
+      status: check.status,
+      lastEventAt: check.lastEventAt ?? null,
+      nextExpectedAt: nextExpectedAt(check),
+      intervalSeconds: check.intervalSeconds ?? null,
+      periodSeconds: check.periodSeconds ?? null,
+      graceSeconds: check.graceSeconds ?? null,
+      timeoutMs: check.timeoutMs ?? null,
+      expectedStatus: check.expectedStatus ?? null,
+      events,
+    };
   }
 }

@@ -15,6 +15,7 @@ export type ToolResult = { content: ToolContent[] };
 
 export type ToolDef = {
   name: string;
+  title: string;
   description: string;
   inputSchema: z.ZodRawShape;
   handler: (args: Record<string, unknown>, gql: Gql) => Promise<ToolResult>;
@@ -324,6 +325,7 @@ function workspaceGraphql(selector: WorkspaceSelector): {
 
 const listOrganizations: ToolDef = {
   name: "list_organizations",
+  title: "List organizations",
   description:
     "List all organization workspaces accessible with the current API token.",
   inputSchema: {},
@@ -352,6 +354,7 @@ const listOrganizations: ToolDef = {
 
 const listProjects: ToolDef = {
   name: "list_projects",
+  title: "List projects",
   description:
     "Deprecated compatibility tool: list all organizations and their legacy projects accessible with the current API token.",
   inputSchema: {},
@@ -395,6 +398,7 @@ const listProjects: ToolDef = {
 
 const listChecks: ToolDef = {
   name: "list_checks",
+  title: "List checks",
   description:
     "List all checks for an organization workspace. Deprecated projectId compatibility remains available for this release.",
   inputSchema: workspaceInputSchema,
@@ -451,6 +455,7 @@ const CHECK_AGENT_INSTRUCTIONS_DESCRIPTION =
 
 const getCheck: ToolDef = {
   name: "get_check",
+  title: "Get check details",
   description: "Get details and recent events for a specific check.",
   inputSchema: { id: z.string().min(1).describe("The check ID") },
   handler: async (args, gql) => {
@@ -530,6 +535,7 @@ const getCheck: ToolDef = {
 
 const listChannels: ToolDef = {
   name: "list_channels",
+  title: "List notification channels",
   description:
     "List notification channels for an organization workspace, including already-connected Telegram rows. Deprecated projectId compatibility remains available for this release.",
   inputSchema: workspaceInputSchema,
@@ -576,6 +582,7 @@ const listChannels: ToolDef = {
 
 const createHeartbeatCheck: ToolDef = {
   name: "create_heartbeat_check",
+  title: "Create heartbeat check",
   description:
     "Create a new heartbeat (dead-man's-switch) check for an organization workspace. The check expects pings on a schedule; if none arrive within the grace window it alerts. Provide either periodSeconds for a simple fixed period, or a cron schedule + tz for cron-based scheduling — exactly one of the two is required. Deprecated projectId compatibility remains available for this release.",
   inputSchema: {
@@ -658,6 +665,7 @@ const createHeartbeatCheck: ToolDef = {
 
 const createActiveCheck: ToolDef = {
   name: "create_active_check",
+  title: "Create HTTP or TCP check",
   description:
     "Create a new active (HTTP or TCP) check for an organization workspace. The monitoring worker will probe the target on the given interval. Deprecated projectId compatibility remains available for this release.",
   inputSchema: {
@@ -736,6 +744,7 @@ const createActiveCheck: ToolDef = {
 
 const pauseCheck: ToolDef = {
   name: "pause_check",
+  title: "Pause check",
   description: "Pause monitoring for a check. No alerts will fire while paused.",
   inputSchema: {
     id: z.string().min(1).describe("The check ID to pause"),
@@ -760,6 +769,7 @@ const pauseCheck: ToolDef = {
 
 const resumeCheck: ToolDef = {
   name: "resume_check",
+  title: "Resume check",
   description: "Resume monitoring for a previously paused check.",
   inputSchema: {
     id: z.string().min(1).describe("The check ID to resume"),
@@ -784,6 +794,7 @@ const resumeCheck: ToolDef = {
 
 const setCheckChannelEnabled: ToolDef = {
   name: "set_check_channel_enabled",
+  title: "Enable or disable check channel",
   description: "Enable or disable one notification channel for a check.",
   inputSchema: {
     checkId: z.string().min(1).describe("The check ID"),
@@ -817,6 +828,7 @@ const setCheckChannelEnabled: ToolDef = {
 
 const deleteCheck: ToolDef = {
   name: "delete_check",
+  title: "Delete check",
   description: "Permanently delete a check and all its events. This cannot be undone.",
   inputSchema: {
     id: z.string().min(1).describe("The check ID to delete"),
@@ -837,6 +849,7 @@ const deleteCheck: ToolDef = {
 
 const createChannel: ToolDef = {
   name: "create_channel",
+  title: "Create notification channel",
   description:
     "Create an EMAIL, SLACK, or WEBHOOK notification channel in an organization workspace. Telegram destinations require the interactive SystemVitals managed-bot handshake in the web app; agents cannot bypass destination validation. Deprecated projectId compatibility remains available for this release.",
   inputSchema: {
@@ -884,6 +897,7 @@ const createChannel: ToolDef = {
 
 const resendEmailChannelVerification: ToolDef = {
   name: "resend_email_channel_verification",
+  title: "Resend email verification",
   description:
     "Resend an email channel's recipient-confirmation message. Requires authenticated access to the channel; it cannot confirm, activate, bypass, or force verification. Requests within the 60-second cooldown return an API error.",
   inputSchema: {
@@ -920,6 +934,7 @@ const resendEmailChannelVerification: ToolDef = {
 
 const deleteChannel: ToolDef = {
   name: "delete_channel",
+  title: "Delete notification channel",
   description:
     "Permanently delete a notification channel, including an already-connected Telegram row. This cannot be undone.",
   inputSchema: {
@@ -941,6 +956,7 @@ const deleteChannel: ToolDef = {
 
 const regeneratePingKey: ToolDef = {
   name: "regenerate_ping_key",
+  title: "Regenerate ping key",
   description:
     "Regenerate the ping key for an organization workspace. The old key is immediately invalidated. Deprecated projectId compatibility remains available for this release.",
   inputSchema: workspaceInputSchema,
@@ -999,6 +1015,7 @@ const UPDATE_CHECK_INPUT_KEYS = [
 
 const updateCheck: ToolDef = {
   name: "update_check",
+  title: "Update check",
   description:
     "Update mutable fields on an existing check. Only the fields you supply are changed — everything else is left as-is. A heartbeat check is timed by either periodSeconds or schedule+tz, never both. Active (HTTP/TCP) checks use target, intervalSeconds, and timeoutMs; HTTP also has method and expectedStatus. Any check can carry a description with fix instructions and separate agent instructions; both are kept across type changes. This operation cannot move the check to another organization workspace or change its id, pingSlug, or status.",
   inputSchema: {
@@ -1132,6 +1149,7 @@ const updateCheck: ToolDef = {
 
 const listMembers: ToolDef = {
   name: "list_members",
+  title: "List organization members",
   description:
     "List the members of an organization, with their membership id and role. Available on every plan.",
   inputSchema: {
@@ -1157,6 +1175,7 @@ const listMembers: ToolDef = {
 
 const inviteMember: ToolDef = {
   name: "invite_member",
+  title: "Invite member",
   description:
     "Invite someone to an organization by email without exposing the acceptance secret. Requires owner or admin.",
   inputSchema: {
@@ -1187,6 +1206,7 @@ const inviteMember: ToolDef = {
 
 const revokeInvite: ToolDef = {
   name: "revoke_invite",
+  title: "Revoke invitation",
   description: "Revoke a pending organization invite. Requires owner or admin.",
   inputSchema: {
     inviteId: z.string().min(1).describe("Invite id"),
@@ -1203,6 +1223,7 @@ const revokeInvite: ToolDef = {
 
 const updateMemberRole: ToolDef = {
   name: "update_member_role",
+  title: "Change member role",
   description:
     "Change a member's role. Requires owner. An organization must always keep at least one owner.",
   inputSchema: {
@@ -1225,6 +1246,7 @@ const updateMemberRole: ToolDef = {
 
 const removeMember: ToolDef = {
   name: "remove_member",
+  title: "Remove member",
   description:
     "Remove a member from an organization. Owners and admins may call this; admins may only remove plain members.",
   inputSchema: {
@@ -1246,6 +1268,7 @@ const removeMember: ToolDef = {
 
 const createOrganization: ToolDef = {
   name: "create_organization",
+  title: "Create organization",
   description:
     "Create a new organization (team). The caller becomes its owner, and the organization inherits the creator account's effective plan and shared quota. Subject to the account's organization capacity.",
   inputSchema: {
@@ -1276,6 +1299,7 @@ const createOrganization: ToolDef = {
 
 const updateOrganization: ToolDef = {
   name: "update_organization",
+  title: "Update organization",
   description:
     "Update an organization's display name and/or URL slug; at least one of name or slug is required. Requires owner or admin.",
   inputSchema: {
@@ -1317,6 +1341,7 @@ const updateOrganization: ToolDef = {
 
 const transferOrganizationCreatorship: ToolDef = {
   name: "transfer_organization_creatorship",
+  title: "Transfer organization creatorship",
   description:
     "Transfer organization creatorship to a recipient who must already be an owner. Plan and shared-quota attribution move to the recipient account. The transfer is rejected if that account lacks organization or check capacity.",
   inputSchema: {
@@ -1356,6 +1381,7 @@ const transferOrganizationCreatorship: ToolDef = {
 
 const leaveOrganization: ToolDef = {
   name: "leave_organization",
+  title: "Leave organization",
   description:
     "Leave an organization. The last owner cannot leave until another owner is assigned.",
   inputSchema: {
@@ -1375,6 +1401,7 @@ const leaveOrganization: ToolDef = {
 
 const deleteOrganization: ToolDef = {
   name: "delete_organization",
+  title: "Delete organization",
   description:
     "Delete an organization and all of its checks, notification channels, status pages, members, invites, and monitoring data. Requires owner. Cannot delete your last organization.",
   inputSchema: {
