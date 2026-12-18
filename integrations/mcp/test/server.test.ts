@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { OAUTH_TOOL_NAMES } from "../src/account-tools.js";
 import type { Gql } from "../src/gql.js";
 import { buildServer } from "../src/server.js";
 import {
@@ -186,5 +187,85 @@ describe("buildServer", () => {
     ).rejects.toThrow(
       "Scoped API credential reports check capabilities but has no organization workspace ID.",
     );
+  });
+
+  describe("tool titles and annotations", () => {
+    const base = {
+      organizationId: null,
+      organizationName: null,
+      projectId: null,
+      projectName: null,
+    };
+    const fixtures: Record<string, Record<string, unknown>> = {
+      SESSION: { ...base, authKind: "session", credentialMode: "SESSION", capabilities: [] },
+      ACCOUNT: {
+        ...base,
+        authKind: "api-token",
+        credentialMode: "ACCOUNT",
+        capabilities: ["account:manage"],
+      },
+      PROJECT_SCOPED: {
+        ...base,
+        authKind: "api-token",
+        credentialMode: "PROJECT_SCOPED",
+        capabilities: ["checks:read", "checks:write"],
+        organizationId: "organization-1",
+      },
+      OAUTH: {
+        ...base,
+        authKind: "oauth",
+        credentialMode: "OAUTH",
+        capabilities: ["health:read"],
+      },
+    };
+
+    async function listTools(credential: Record<string, unknown>) {
+      const { server } = await buildServer(credentialGql(credential));
+      const client = new Client({ name: "server-test", version: "0.1.0" });
+      const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+      await server.connect(serverTransport);
+      await client.connect(clientTransport);
+      try {
+        return (await client.listTools()).tools;
+      } finally {
+        await client.close();
+      }
+    }
+
+    it.each(Object.keys(fixtures))(
+      "every tool in %s mode has a title and annotations",
+      async (mode) => {
+        const listed = await listTools(fixtures[mode]);
+        expect(listed.length).toBeGreaterThan(0);
+        for (const tool of listed) {
+          expect(tool.title?.length, tool.name).toBeGreaterThan(0);
+          expect(tool.annotations?.title, tool.name).toBe(tool.title);
+          expect(typeof tool.annotations?.readOnlyHint, tool.name).toBe("boolean");
+          expect(typeof tool.annotations?.destructiveHint, tool.name).toBe("boolean");
+          expect(tool.annotations?.openWorldHint, tool.name).toBe(false);
+        }
+      },
+    );
+
+    it("lists exactly the read-only OAuth tools", async () => {
+      const listed = await listTools(fixtures.OAUTH);
+      expect(listed.map((tool) => tool.name).sort()).toEqual(
+        [...OAUTH_TOOL_NAMES].sort(),
+      );
+      for (const tool of listed) {
+        expect(tool.annotations?.readOnlyHint).toBe(true);
+        expect(tool.annotations?.destructiveHint).toBe(false);
+      }
+    });
+
+    it("includes get_health_overview for ACCOUNT credentials", async () => {
+      const listed = await listTools(fixtures.ACCOUNT);
+      expect(listed.map((tool) => tool.name)).toContain("get_health_overview");
+    });
+
+    it("mentions get_health_overview in the instructions", async () => {
+      const { SERVER_INSTRUCTIONS } = await import("../src/server.js");
+      expect(SERVER_INSTRUCTIONS).toContain("get_health_overview");
+    });
   });
 });

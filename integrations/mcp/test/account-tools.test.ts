@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { readFileSync } from "node:fs";
+import { z } from "zod";
 import { buildSchema, parse, validate } from "graphql";
 import { toolsForCredential, type Credential } from "../src/credential.js";
 import type { Gql } from "../src/gql.js";
@@ -16,7 +17,12 @@ const credential: Credential = {
 };
 const cases = [
   { name: "list_down_checks", args: {}, field: "accountDownChecks" },
-  { name: "get_check_evidence", args: { id: "check1" }, field: "check" },
+  { name: "get_check_evidence", args: { id: "check1" }, field: "checkEvidence" },
+  {
+    name: "get_health_overview",
+    args: { range: "WEEK" },
+    field: "healthOverview",
+  },
   { name: "get_account", args: {}, field: "me" },
   { name: "get_subscription", args: {}, field: "mySubscription" },
   {
@@ -130,13 +136,40 @@ describe("account credential tools", () => {
       expect(validate(schema, parse(query))).toEqual([]);
       expect(query).toContain(field);
       if (name === "get_check_evidence") {
-        expect(query).toContain("events(limit: 20)");
+        expect(query).toContain("events {");
         expect(query).not.toMatch(/sourceIp|target|pingSlug|error|agentInstructions|description/);
       }
       expect(variables).toEqual(args);
       expect(result.content[0].text).toContain("result1");
     },
   );
+  it("get_health_overview defaults range to WEEK and sends timeZone when given", async () => {
+    const tool = toolsForCredential(credential).find(
+      (tool) => tool.name === "get_health_overview",
+    )!;
+    const gql = vi.fn<Gql>().mockResolvedValue({ healthOverview: { checkCount: 1 } });
+    const parsed = z.object(tool.inputSchema);
+    await tool.handler(parsed.parse({}), gql);
+    expect(gql.mock.calls[0][1]).toEqual({ range: "WEEK" });
+    await tool.handler(
+      parsed.parse({ range: "DAY", timeZone: "America/Sao_Paulo" }),
+      gql,
+    );
+    expect(gql.mock.calls[1][1]).toEqual({
+      range: "DAY",
+      timeZone: "America/Sao_Paulo",
+    });
+    expect(gql.mock.calls[0][0]).not.toMatch(/buckets|checks \{/);
+  });
+  it("get_check_evidence queries checkEvidence", async () => {
+    const tool = toolsForCredential(credential).find(
+      (tool) => tool.name === "get_check_evidence",
+    )!;
+    const gql = vi.fn<Gql>().mockResolvedValue({ checkEvidence: { id: "c1" } });
+    const result = await tool.handler({ id: "c1" }, gql);
+    expect(gql.mock.calls[0][0]).toContain("checkEvidence(id: $id)");
+    expect(JSON.parse(result.content[0].text)).toEqual({ id: "c1" });
+  });
   it("propagates API authorization errors instead of reporting success", async () => {
     const tool = toolsForCredential(credential).find(
       (tool) => tool.name === "delete_status_page",

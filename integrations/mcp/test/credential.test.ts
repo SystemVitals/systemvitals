@@ -6,6 +6,7 @@ import {
   type Credential,
 } from "../src/credential.js";
 import { normalizeGqlError } from "../src/gql.js";
+import { OAUTH_TOOL_NAMES } from "../src/account-tools.js";
 import { tools } from "../src/tools.js";
 import {
   EMAIL_VERIFICATION_TOOL_ALLOWLIST,
@@ -370,6 +371,36 @@ describe("toolsForCredential", () => {
       }),
     ).toThrow(
       "Scoped API credential reports check capabilities but has no organization workspace ID.",
+    );
+  });
+});
+
+describe("OAUTH credential", () => {
+  const oauth = (over: Partial<Credential> = {}): Credential => ({
+    authKind: "oauth",
+    credentialMode: "OAUTH",
+    capabilities: ["health:read"],
+    organizationId: null,
+    organizationName: null,
+    projectId: null,
+    projectName: null,
+    ...over,
+  });
+
+  it("returns exactly the three OAuth tools", () => {
+    expect(toolsForCredential(oauth()).map((tool) => tool.name)).toEqual([
+      ...OAUTH_TOOL_NAMES,
+    ]);
+  });
+
+  it.each([
+    { capabilities: ["health:read", "checks:read"] },
+    { capabilities: [] },
+    { organizationId: "org" },
+    { projectId: "project" },
+  ])("rejects invalid metadata %j", (over) => {
+    expect(() => toolsForCredential(oauth(over))).toThrow(
+      "Invalid OAuth credential metadata.",
     );
   });
 });
