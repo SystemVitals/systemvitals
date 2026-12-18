@@ -146,6 +146,10 @@ describe("hosted OAuth MCP service", () => {
       { ...valid, origin: "not a url" },
       { ...valid, issuer: "http://api.example.test" },
       { ...valid, issuer: `${issuer}?tenant=1` },
+      { ...valid, issuer: `${issuer}/?tenant=1` },
+      { ...valid, issuer: `${issuer}/#frag` },
+      { ...valid, issuer: `${issuer}/oauth#frag` },
+      { ...valid, issuer: `${issuer}/?` },
       { ...valid, issuer: "" },
       { ...valid, apiUrl: "ftp://api.example.test/graphql" },
     ]) {

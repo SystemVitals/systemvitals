@@ -71,6 +71,9 @@ function readConfig(options: HostedOptions) {
     !isSecureOrLocalUrl(issuerUrl) ||
     issuerUrl.username ||
     issuerUrl.password ||
+    issuerUrl.search ||
+    issuerUrl.hash ||
+    /[?#]/.test(issuer) ||
     issuerUrl.href.replace(/\/$/, "") !== issuer
   ) {
     throw new Error(ISSUER_ERROR);
