@@ -40,7 +40,7 @@ export const accountTools: readonly ToolDef[] = [
   accountTool(
     "list_down_checks",
     "List current outages",
-    "List checks currently DOWN across all your organizations, including outage start times and latest HTTP failure codes. Excludes late and paused checks. Each returned ID works with get_check_evidence.",
+    "List checks currently DOWN across all your organizations, including check IDs, outage start times and latest HTTP failure codes. Excludes late and paused checks.",
     {},
     `query { accountDownChecks { id name slug type since statusCode organization { id name slug } } }`,
     "accountDownChecks",
