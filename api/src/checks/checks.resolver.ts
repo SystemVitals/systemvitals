@@ -18,7 +18,8 @@ import { WorkspacesService } from '../workspaces/workspaces.service';
 import { ChecksService } from './checks.service';
 import { CheckModel, CheckEventModel } from './check.model';
 import { UpdateCheckInput } from './update-check.input';
-import { nextCronFire } from './cron';
+import { nextExpectedAt } from './next-expected';
+import { CheckEvidenceModel } from './check-evidence.model';
 
 @Resolver(() => CheckModel)
 @UseGuards(ApiAuthGuard)
@@ -75,6 +76,20 @@ export class ChecksResolver {
     const check = await this.checksService.findOne(principal.userId, id);
     requireCheckAccess(principal, 'checks:read', check.projectId);
     return check;
+  }
+
+  /**
+   * Returns a fully built plain object with no resolve fields, so the OAuth
+   * operation allowlist only ever sees this top-level name.
+   */
+  @Query(() => CheckEvidenceModel)
+  async checkEvidence(
+    @CurrentUser() principal: ApiPrincipal,
+    @Args('id', { type: () => ID }) id: string,
+  ): Promise<CheckEvidenceModel> {
+    return this.checksService.evidence(principal.userId, id, (projectId) =>
+      requireCheckAccess(principal, 'checks:read', projectId),
+    );
   }
 
   @Query(() => CheckModel)
@@ -136,20 +151,7 @@ export class ChecksResolver {
 
   @ResolveField(() => Date, { nullable: true })
   nextExpectedAt(@Parent() check: CheckModel): Date | null {
-    const c = check as unknown as {
-      schedule?: string | null;
-      tz?: string | null;
-      periodSeconds?: number | null;
-      lastEventAt?: Date | null;
-    };
-    const anchor = c.lastEventAt ?? null;
-    if (c.schedule) {
-      return nextCronFire(c.schedule, c.tz ?? 'UTC', anchor ?? new Date());
-    }
-    if (c.periodSeconds != null && anchor) {
-      return new Date(anchor.getTime() + c.periodSeconds * 1000);
-    }
-    return null;
+    return nextExpectedAt(check);
   }
 
   @Mutation(() => CheckModel)

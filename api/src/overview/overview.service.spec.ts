@@ -202,3 +202,81 @@ describe('OverviewService.accountOverview', () => {
     expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('OverviewService.healthOverview', () => {
+  function downPrisma(event: {
+    status_code: number | null;
+    error: string | null;
+  }) {
+    const prisma = makePrisma();
+    prisma.checkOutage.findMany.mockResolvedValue([
+      {
+        checkId: 'http-1',
+        startedAt: new Date('2026-11-04T08:00:00Z'),
+        endedAt: null,
+      },
+    ]);
+    prisma.membership.findMany.mockResolvedValue([
+      membership('org-a', 'Alpha', 'project-a'),
+    ]);
+    prisma.check.findMany.mockResolvedValue([
+      checkRow({ id: 'http-1', slug: 'http-1', name: 'Web', status: 'DOWN' }),
+    ]);
+    prisma.$queryRaw.mockImplementation((strings: TemplateStringsArray) =>
+      Promise.resolve(
+        strings.join('?').includes('check_events')
+          ? [{ check_id: 'http-1', ...event }]
+          : [],
+      ),
+    );
+    return prisma;
+  }
+
+  it('healthOverview maps checks to HealthCheckRef only', async () => {
+    const prisma = downPrisma({ status_code: 503, error: null });
+    const overview = await makeService(prisma).healthOverview(
+      'user-1',
+      'WEEK',
+      undefined,
+      NOW,
+    );
+    expect(overview.needsFixing[0].check).toEqual({
+      id: 'http-1',
+      name: 'Web',
+      slug: 'http-1',
+      type: 'HTTP',
+      organization: { id: 'org-a', name: 'Alpha', slug: 'org-a-slug' },
+    });
+    expect(overview.needsFixing[0].check).not.toHaveProperty('target');
+    expect(overview.checks[0].check).toEqual(overview.needsFixing[0].check);
+    expect(overview.checks[0]).not.toHaveProperty('outages');
+    expect(overview.checkCount).toBe(1);
+  });
+
+  it('healthOverview reason is HTTP code or null', async () => {
+    const withCode = await makeService(
+      downPrisma({ status_code: 503, error: 'raw' }),
+    ).healthOverview('user-1', 'WEEK', undefined, NOW);
+    expect(withCode.needsFixing[0].reason).toBe('HTTP 503');
+
+    const withoutCode = await makeService(
+      downPrisma({
+        status_code: null,
+        error: 'HTTP request failed: connect ECONNREFUSED 10.0.0.5',
+      }),
+    ).healthOverview('user-1', 'WEEK', undefined, NOW);
+    expect(withoutCode.needsFixing[0].reason).toBeNull();
+  });
+
+  it('accountOverview still returns the raw error as reason', async () => {
+    const overview = await makeService(
+      downPrisma({
+        status_code: null,
+        error: 'HTTP request failed: connect ECONNREFUSED 10.0.0.5',
+      }),
+    ).accountOverview('user-1', 'WEEK', undefined, NOW);
+    expect(overview.needsFixing[0].reason).toBe(
+      'HTTP request failed: connect ECONNREFUSED 10.0.0.5',
+    );
+  });
+});

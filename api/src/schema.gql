@@ -206,6 +206,27 @@ type CheckEventModel {
   timestamp: DateTime!
 }
 
+type CheckEvidenceEvent {
+  responseTimeMs: Int
+  status: String!
+  statusCode: Int
+  timestamp: DateTime!
+}
+
+type CheckEvidenceModel {
+  events: [CheckEvidenceEvent!]!
+  expectedStatus: Int
+  graceSeconds: Int
+  id: ID!
+  intervalSeconds: Int
+  lastEventAt: DateTime
+  nextExpectedAt: DateTime
+  periodSeconds: Int
+  status: String!
+  timeoutMs: Int
+  type: String!
+}
+
 type CheckModel {
   """
   Optional instructions for AI agents on how to audit and fix the check. Never included in Telegram, email or Slack alerts.
@@ -278,6 +299,59 @@ type EmailVerificationPreviewModel {
   organizationName: String
   projectName: String @deprecated(reason: "Use organizationName.")
   status: String!
+}
+
+type HealthCheckBrokenTime {
+  brokenSeconds: Float!
+  check: HealthCheckRef!
+  longestOutageOngoing: Boolean!
+  longestOutageSeconds: Float!
+  ongoing: Boolean!
+  outageCount: Int!
+  uptimePercent: Float
+}
+
+type HealthCheckRef {
+  id: ID!
+  name: String!
+  organization: OverviewOrganization!
+  slug: String!
+  type: String!
+}
+
+type HealthNeedsFixing {
+  check: HealthCheckRef!
+
+  """LATE only: expected ping plus grace."""
+  downAt: DateTime
+
+  """DOWN HTTP checks: "HTTP <status code>" when one was returned."""
+  reason: String
+
+  """DOWN: when the open outage started. LATE: expected ping."""
+  since: DateTime!
+  state: BrokenState!
+}
+
+type HealthOverview {
+  buckets: [BrokenTimeBucket!]!
+  byOrganization: [OrganizationBrokenTime!]!
+  checkCount: Int!
+  checks: [HealthCheckBrokenTime!]!
+  needsFixing: [HealthNeedsFixing!]!
+  organizationCount: Int!
+  rangeEnd: DateTime!
+  rangeStart: DateTime!
+  summary: HealthOverviewSummary!
+}
+
+type HealthOverviewSummary {
+  brokenSeconds: Float!
+  longestOutage: HealthCheckBrokenTime
+  medianOutageSeconds: Float
+  ongoingCount: Int!
+  outageCount: Int!
+  uptimePercent: Float
 }
 
 type InviteModel {
@@ -432,9 +506,11 @@ type Query {
   check(id: ID!): CheckModel!
   checkByOrganizationSlug(checkSlug: String!, orgSlug: String!): CheckModel!
   checkBySlug(checkSlug: String!, orgSlug: String!, projectSlug: String!): CheckModel!
+  checkEvidence(id: ID!): CheckEvidenceModel!
   checks(organizationId: ID, projectId: ID @deprecated(reason: "Use organizationId.")): [CheckModel!]!
   emailChannelVerificationPreview(token: String!): EmailVerificationPreviewModel!
   health: String!
+  healthOverview(range: OverviewRange!, timeZone: String): HealthOverview!
   invitePreview(token: String!): InvitePreviewModel!
   managedTelegramBot: ManagedTelegramBotModel!
   me: UserModel!

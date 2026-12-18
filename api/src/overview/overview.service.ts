@@ -7,6 +7,11 @@ import {
   RANGE_SECONDS,
   type OverviewRangeKey,
 } from './overview-aggregate';
+import type {
+  HealthCheckBrokenTime,
+  HealthCheckRef,
+  HealthOverview,
+} from './models/health-overview.model';
 import {
   BrokenState,
   type AccountOverview,
@@ -98,6 +103,103 @@ export class OverviewService {
     timeZone?: string,
     now: Date = new Date(),
   ): Promise<AccountOverview> {
+    const built = await this.buildOverview(userId, range, timeZone, now, true);
+    // GraphQL serializes the row's nulls as nulls; CheckModel declares its
+    // nullable fields as optional, so the row needs a cast to match.
+    const checkModel = (id: string) =>
+      built.checkById.get(id) as unknown as CheckModel;
+    const checkTotals: CheckBrokenTime[] = built.result.checks.map(
+      ({ checkId, ...totals }) => ({
+        check: checkModel(checkId),
+        organization: built.organizationOf(checkId),
+        ...totals,
+      }),
+    );
+    const { longestOutageCheckId, ...summary } = built.result.summary;
+
+    return {
+      rangeStart: built.rangeStart,
+      rangeEnd: built.rangeEnd,
+      organizationCount: built.organizationCount,
+      checkCount: built.checkCount,
+      needsFixing: built.result.needsFixing.map((entry) => ({
+        check: checkModel(entry.checkId),
+        organization: built.organizationOf(entry.checkId),
+        state: BrokenState[entry.state],
+        since: entry.since,
+        downAt: entry.downAt,
+        reason: built.reasons.get(entry.checkId) ?? null,
+      })),
+      summary: {
+        ...summary,
+        longestOutage:
+          checkTotals.find((c) => c.check.id === longestOutageCheckId) ?? null,
+      },
+      buckets: built.result.buckets,
+      byOrganization: built.byOrganization,
+      checks: checkTotals,
+    };
+  }
+
+  /**
+   * Slim variant for OAuth clients: check identity only (no CheckModel), no
+   * outage spans and no raw event errors.
+   */
+  async healthOverview(
+    userId: string,
+    range: OverviewRangeKey,
+    timeZone?: string,
+    now: Date = new Date(),
+  ): Promise<HealthOverview> {
+    const built = await this.buildOverview(userId, range, timeZone, now, false);
+    const ref = (checkId: string): HealthCheckRef => {
+      const { id, name, slug, type } = built.checkById.get(checkId)!;
+      return { id, name, slug, type, organization: built.organizationOf(id) };
+    };
+    const checkTotals: HealthCheckBrokenTime[] = built.result.checks.map(
+      (totals) => ({
+        check: ref(totals.checkId),
+        brokenSeconds: totals.brokenSeconds,
+        outageCount: totals.outageCount,
+        longestOutageSeconds: totals.longestOutageSeconds,
+        longestOutageOngoing: totals.longestOutageOngoing,
+        ongoing: totals.ongoing,
+        uptimePercent: totals.uptimePercent,
+      }),
+    );
+    const { longestOutageCheckId, ...summary } = built.result.summary;
+
+    return {
+      rangeStart: built.rangeStart,
+      rangeEnd: built.rangeEnd,
+      organizationCount: built.organizationCount,
+      checkCount: built.checkCount,
+      needsFixing: built.result.needsFixing.map((entry) => ({
+        check: ref(entry.checkId),
+        state: BrokenState[entry.state],
+        since: entry.since,
+        downAt: entry.downAt,
+        reason: built.reasons.get(entry.checkId) ?? null,
+      })),
+      summary: {
+        ...summary,
+        longestOutage:
+          checkTotals.find((c) => c.check.id === longestOutageCheckId) ?? null,
+      },
+      buckets: built.result.buckets,
+      byOrganization: built.byOrganization,
+      checks: checkTotals,
+    };
+  }
+
+  /** Aggregation shared by `accountOverview` and `healthOverview`. */
+  private async buildOverview(
+    userId: string,
+    range: OverviewRangeKey,
+    timeZone: string | undefined,
+    now: Date,
+    includeErrors: boolean,
+  ) {
     const tz = resolveTimeZone(timeZone);
     const rangeStart = new Date(now.getTime() - RANGE_SECONDS[range] * 1000);
 
@@ -172,50 +274,25 @@ export class OverviewService {
             checkById.get(entry.checkId)!.type !== 'HEARTBEAT',
         )
         .map((entry) => entry.checkId),
+      { includeErrors },
     );
-
-    // GraphQL serializes the row's nulls as nulls; CheckModel declares its
-    // nullable fields as optional, so the row needs a cast to match.
-    const checkModel = (id: string) =>
-      checkById.get(id) as unknown as CheckModel;
-    const organizationOf = (checkId: string) =>
-      organizationById.get(checkById.get(checkId)!.organizationId)!;
-
-    const checkTotals: CheckBrokenTime[] = result.checks.map(
-      ({ checkId, ...totals }) => ({
-        check: checkModel(checkId),
-        organization: organizationOf(checkId),
-        ...totals,
-      }),
-    );
-    const { longestOutageCheckId, ...summary } = result.summary;
 
     return {
       rangeStart,
       rangeEnd: now,
       organizationCount: organizations.length,
       checkCount: checks.length,
-      needsFixing: result.needsFixing.map((entry) => ({
-        check: checkModel(entry.checkId),
-        organization: organizationOf(entry.checkId),
-        state: BrokenState[entry.state],
-        since: entry.since,
-        downAt: entry.downAt,
-        reason: reasons.get(entry.checkId) ?? null,
-      })),
-      summary: {
-        ...summary,
-        longestOutage:
-          checkTotals.find((c) => c.check.id === longestOutageCheckId) ?? null,
-      },
-      buckets: result.buckets,
+      checkById,
+      result,
+      reasons,
+      organizationOf: (checkId: string) =>
+        organizationById.get(checkById.get(checkId)!.organizationId)!,
       byOrganization: result.byOrganization.map(
         ({ organizationId, ...totals }) => ({
           organization: organizationById.get(organizationId)!,
           ...totals,
         }),
       ),
-      checks: checkTotals,
     };
   }
 
@@ -276,12 +353,23 @@ export class OverviewService {
     return new Map(rows.map((row) => [row.check_id, row]));
   }
 
-  private async downReasons(checkIds: string[]): Promise<Map<string, string>> {
+  /**
+   * `includeErrors: false` keeps only `HTTP <code>`: raw probe errors can carry
+   * hosts, addresses and response fragments.
+   */
+  private async downReasons(
+    checkIds: string[],
+    { includeErrors }: { includeErrors: boolean },
+  ): Promise<Map<string, string>> {
     const events = await this.latestDownEvents(checkIds);
     const reasons = new Map<string, string>();
     for (const row of events.values()) {
       const reason =
-        row.status_code !== null ? `HTTP ${row.status_code}` : row.error;
+        row.status_code !== null
+          ? `HTTP ${row.status_code}`
+          : includeErrors
+            ? row.error
+            : null;
       if (reason !== null) reasons.set(row.check_id, reason);
     }
     return reasons;
