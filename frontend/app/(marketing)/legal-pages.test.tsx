@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import PrivacyPage, { metadata as privacyMetadata } from "./privacy/page";
 import TermsPage, { metadata as termsMetadata } from "./terms/page";
 import { MarketingFooter } from "@/components/marketing/footer";
@@ -39,6 +39,21 @@ describe("legal pages", () => {
       /alert content.*Telegram.*delivery/i
     );
     expect(privacyMetadata.alternates).toEqual({ canonical: "/privacy" });
+  });
+
+  it("links the connector guide from the footer only when the connector is deployed", () => {
+    vi.stubEnv("NEXT_PUBLIC_MCP_URL", "https://mcp.example.test/mcp");
+    const { unmount } = render(<MarketingFooter />);
+    expect(screen.getByRole("link", { name: "Claude & ChatGPT" })).toHaveAttribute(
+      "href",
+      "/connectors"
+    );
+    unmount();
+
+    vi.stubEnv("NEXT_PUBLIC_MCP_URL", "");
+    render(<MarketingFooter />);
+    expect(screen.queryByRole("link", { name: "Claude & ChatGPT" })).toBeNull();
+    vi.unstubAllEnvs();
   });
 
   it("links both policies from the public footer", () => {

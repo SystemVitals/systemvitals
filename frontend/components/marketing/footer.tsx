@@ -29,6 +29,16 @@ const FOOTER_COLUMNS = [
   },
 ];
 
+/** Public setup guide for the hosted Claude and ChatGPT connector, when deployed. */
+function footerColumns() {
+  if (!process.env.NEXT_PUBLIC_MCP_URL) return FOOTER_COLUMNS;
+  return FOOTER_COLUMNS.map((col) =>
+    col.heading === "Resources"
+      ? { ...col, links: [...col.links, { label: "Claude & ChatGPT", href: "/connectors" }] }
+      : col,
+  );
+}
+
 export function MarketingFooter() {
   return (
     <footer className="border-t border-border/60 bg-muted/30">
@@ -42,7 +52,7 @@ export function MarketingFooter() {
             </p>
           </div>
           {/* Link columns */}
-          {FOOTER_COLUMNS.map((col) => (
+          {footerColumns().map((col) => (
             <div key={col.heading} className="flex flex-col gap-3">
               <h3 className="text-sm font-semibold">{col.heading}</h3>
               <ul className="flex flex-col gap-2">
