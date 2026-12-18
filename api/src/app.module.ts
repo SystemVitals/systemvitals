@@ -85,6 +85,7 @@ export function graphqlSchemaDestination(
         BillingModule,
         TelegramModule,
         OverviewModule,
+        OAuthModule,
       ],
     }),
     GraphQLModule.forRoot<ApolloDriverConfig>({

@@ -1,11 +1,27 @@
-import { Controller, Get, NotFoundException, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  NotFoundException,
+  Req,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { SkipThrottle, ThrottlerGuard } from '@nestjs/throttler';
+import { SkipThrottle, Throttle, ThrottlerGuard } from '@nestjs/throttler';
+import type { FastifyReply, FastifyRequest } from 'fastify';
+import {
+  authorizationErrorUrl,
+  bindingCookieName,
+  bindingCookieOptions,
+  OAuthAuthorizationService,
+  type AuthorizationStart,
+} from './oauth-authorization.service';
 import {
   OAUTH_SCOPE,
   readOAuthSettings,
   type OAuthSettings,
 } from './oauth-config';
+import { OAuthClientError, OAuthRedirectError } from './oauth-errors';
 
 /** RFC 8414 authorization server metadata. */
 export interface AuthorizationServerMetadata {
@@ -42,6 +58,47 @@ export function authorizationServerMetadata({
   };
 }
 
+const HTML_ESCAPES: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+};
+
+function escapeHtml(text: string): string {
+  return text.replace(/[&<>"']/g, (char) => HTML_ESCAPES[char]);
+}
+
+/** The page loads nothing and cannot be framed. */
+const ERROR_PAGE_CSP =
+  "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+
+/**
+ * Plain error page for an authorization request whose client or
+ * redirect_uri cannot be trusted. Everything it shows is escaped.
+ */
+export function renderAuthorizeErrorPage(message: string): string {
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>SystemVitals - Cannot connect this app</title>
+<style>body{font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem;color:#111}h1{font-size:1.25rem}</style>
+</head>
+<body>
+<main>
+<h1>Cannot connect this app</h1>
+<p>${escapeHtml(message)}</p>
+<p>Start again from Claude or ChatGPT.</p>
+</main>
+</body>
+</html>
+`;
+}
+
 /**
  * OAuth 2.1 authorization server endpoints. Every route answers 404 while
  * OAuth is disabled (MCP_RESOURCE_URL or OAUTH_ISSUER unset).
@@ -49,13 +106,63 @@ export function authorizationServerMetadata({
 @UseGuards(ThrottlerGuard)
 @Controller()
 export class OAuthController {
-  constructor(private readonly config: ConfigService) {}
+  constructor(
+    private readonly config: ConfigService,
+    private readonly authorization: OAuthAuthorizationService,
+  ) {}
 
   // Static and cheap; clients discover it from shared egress IPs.
   @SkipThrottle()
   @Get('.well-known/oauth-authorization-server')
   metadata(): AuthorizationServerMetadata {
     return authorizationServerMetadata(this.settings());
+  }
+
+  /**
+   * Starts an authorization: stores the pending request, binds it to this
+   * browser with a cookie and sends the user to the consent page. An
+   * untrusted client or redirect_uri gets an error page, never a redirect.
+   */
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  @Get('oauth/authorize')
+  async authorize(
+    @Req() request: FastifyRequest,
+    @Res() reply: FastifyReply,
+  ): Promise<void> {
+    const settings = this.settings();
+    void reply.header('cache-control', 'no-store');
+
+    let started: AuthorizationStart;
+    try {
+      // A repeated parameter arrives as an array; start() rejects it.
+      started = await this.authorization.start(
+        (request.query ?? {}) as Record<string, string | undefined>,
+      );
+    } catch (error) {
+      if (error instanceof OAuthRedirectError) {
+        await reply.redirect(
+          authorizationErrorUrl(error, settings.issuer),
+          302,
+        );
+        return;
+      }
+      if (error instanceof OAuthClientError) {
+        await reply
+          .code(400)
+          .header('content-type', 'text/html; charset=utf-8')
+          .header('content-security-policy', ERROR_PAGE_CSP)
+          .send(renderAuthorizeErrorPage(error.message));
+        return;
+      }
+      throw error;
+    }
+
+    void reply.setCookie(
+      bindingCookieName(started.requestId),
+      started.bindingSecret,
+      bindingCookieOptions(settings.issuer),
+    );
+    await reply.redirect(started.consentUrl, 302);
   }
 
   private settings(): OAuthSettings {

@@ -385,6 +385,7 @@ type MemberModel {
 
 type Mutation {
   acceptInvite(token: String!): MemberModel!
+  approveOAuthAuthorization(id: ID!): OAuthRedirect!
   connectTelegramChannel(organizationId: ID, projectId: ID @deprecated(reason: "Use organizationId."), token: String!): ChannelModel!
   createActiveCheck(agentInstructions: String, description: String, expectedStatus: Int, intervalSeconds: Int!, method: String, name: String!, organizationId: ID, projectId: ID @deprecated(reason: "Use organizationId."), target: String!, timeoutMs: Int!, type: String!): CheckModel!
   createApiToken(name: String!, scopes: [String!]!): ApiTokenCreateResult!
@@ -400,6 +401,7 @@ type Mutation {
   deleteCheck(id: ID!): Boolean!
   deleteOrganization(organizationId: ID!): Boolean!
   deleteStatusPage(id: ID!): Boolean!
+  denyOAuthAuthorization(id: ID!): OAuthRedirect!
   inviteMember(email: String!, organizationId: ID!, role: String!): InviteModel!
   leaveOrganization(organizationId: ID!): Boolean!
   moveCheck(checkId: ID!, destinationOrganizationId: ID, destinationProjectId: ID @deprecated(reason: "Use destinationOrganizationId.")): CheckModel!
@@ -420,6 +422,18 @@ type Mutation {
   updateOrganizationSlug(organizationId: ID!, slug: String!): OrganizationModel!
   updateStatusPage(brandingJson: String, checkIds: [ID!], id: ID!, title: String): StatusPageModel!
   verifyEmailChannel(token: String!): EmailVerificationConfirmationModel!
+}
+
+type OAuthAuthorizationRequestModel {
+  clientHost: String!
+  clientName: String!
+  expiresAt: DateTime!
+  id: ID!
+  scope: String!
+}
+
+type OAuthRedirect {
+  redirectUrl: String!
 }
 
 type OrganizationBrokenTime {
@@ -515,6 +529,7 @@ type Query {
   managedTelegramBot: ManagedTelegramBotModel!
   me: UserModel!
   mySubscription: SubscriptionStatus!
+  oauthAuthorizationRequest(id: ID!): OAuthAuthorizationRequestModel!
   organizationCheckAllowance(organizationId: ID!): OrganizationCheckAllowance!
   organizationInvites(organizationId: ID!): [InviteModel!]!
   organizationMembers(organizationId: ID!): [MemberModel!]!
