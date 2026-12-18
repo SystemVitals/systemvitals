@@ -1,6 +1,7 @@
 import { MockedProvider } from "@apollo/client/testing/react";
 import type { MockedResponse } from "@apollo/client/testing";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { GraphQLError } from "graphql";
 import { describe, expect, it } from "vitest";
 
 import { CONNECTED_APPS, REVOKE_CONNECTED_APP } from "@/lib/queries";
@@ -49,6 +50,22 @@ describe("ConnectedAppsSection", () => {
   it("shows an empty state", async () => {
     setup([listMock([])]);
     expect(await screen.findByText("No apps connected")).toBeInTheDocument();
+  });
+
+  it.each<[string, MockedResponse]>([
+    ["a network error", { request: { query: CONNECTED_APPS }, error: new Error("secret detail") }],
+    [
+      "a GraphQL error",
+      {
+        request: { query: CONNECTED_APPS },
+        result: { errors: [new GraphQLError("secret detail")] },
+      },
+    ],
+  ])("shows a load error instead of the empty state on %s", async (_name, mock) => {
+    setup([mock]);
+    expect(await screen.findByText("Couldn't load connected apps. Try again.")).toBeInTheDocument();
+    expect(screen.queryByText("No apps connected")).not.toBeInTheDocument();
+    expect(screen.queryByText(/secret detail/)).not.toBeInTheDocument();
   });
 
   it("confirms in a dialog, revokes and refetches", async () => {

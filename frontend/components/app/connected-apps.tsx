@@ -33,7 +33,7 @@ interface ConnectedApp {
 }
 
 export function ConnectedAppsSection() {
-  const { data, loading } = useQuery<{ connectedApps: ConnectedApp[] }>(
+  const { data, loading, error } = useQuery<{ connectedApps: ConnectedApp[] }>(
     CONNECTED_APPS,
     { fetchPolicy: "cache-and-network" },
   );
@@ -70,6 +70,11 @@ export function ConnectedAppsSection() {
         <CardContent>
           {loading && !data ? (
             <p className="text-sm text-muted-foreground">Loading…</p>
+          ) : error && !data ? (
+            // Never "No apps connected": an app may still have access.
+            <p role="alert" className="text-sm text-destructive">
+              Couldn&apos;t load connected apps. Try again.
+            </p>
           ) : apps.length === 0 ? (
             <p className="text-sm text-muted-foreground">No apps connected</p>
           ) : (
