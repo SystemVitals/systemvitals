@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { OAUTH_TOOL_NAMES } from "../src/account-tools.js";
+import type { Credential } from "../src/credential.js";
 import type { Gql } from "../src/gql.js";
 import { buildServer } from "../src/server.js";
 import {
@@ -256,6 +257,21 @@ describe("buildServer", () => {
         expect(tool.annotations?.readOnlyHint).toBe(true);
         expect(tool.annotations?.destructiveHint).toBe(false);
       }
+    });
+
+    it("reuses a verified credential without a second discovery", async () => {
+      const calls: string[] = [];
+      const gql: Gql = async (query) => {
+        calls.push(query);
+        return {};
+      };
+      const { toolNames } = await buildServer(
+        gql,
+        new Set(OAUTH_TOOL_NAMES),
+        fixtures.OAUTH as unknown as Credential,
+      );
+      expect(toolNames).toEqual([...OAUTH_TOOL_NAMES]);
+      expect(calls).toEqual([]);
     });
 
     it("includes get_health_overview for ACCOUNT credentials", async () => {

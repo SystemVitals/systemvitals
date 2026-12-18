@@ -9,7 +9,7 @@
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { Gql } from "./gql.js";
-import { fetchCredential, toolsForCredential } from "./credential.js";
+import { fetchCredential, toolsForCredential, type Credential } from "./credential.js";
 
 export type BuildServerResult = {
   server: McpServer;
@@ -29,16 +29,24 @@ export const SERVER_INSTRUCTIONS =
  * Returns both the configured McpServer and the list of tool names that were
  * registered, so callers (and tests) can verify registration without needing
  * to introspect SDK internals.
+ *
+ * Pass `credential` when the caller has already discovered and verified it
+ * (the hosted service does), to avoid a second discovery request.
  */
-export function buildServer(gql: Gql, allowedTools?: ReadonlySet<string>): BuildServerResult {
+export function buildServer(
+  gql: Gql,
+  allowedTools?: ReadonlySet<string>,
+  credential?: Credential,
+): BuildServerResult {
   const server = new McpServer(
     { name: "systemvitals", version: "0.1.0" },
     { instructions: SERVER_INSTRUCTIONS },
   );
   const toolNames: string[] = [];
 
-  const initialization = fetchCredential(gql).then((credential) => {
-    for (const def of toolsForCredential(credential)) {
+  const discovery = credential ? Promise.resolve(credential) : fetchCredential(gql);
+  const initialization = discovery.then((discovered) => {
+    for (const def of toolsForCredential(discovered)) {
       if (allowedTools && !allowedTools.has(def.name)) continue;
       const readOnly = /^(list|get|preview)_/.test(def.name);
       server.registerTool(

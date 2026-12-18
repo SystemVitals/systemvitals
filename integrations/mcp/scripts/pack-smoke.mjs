@@ -13,7 +13,7 @@ const packOutput = JSON.parse(
 const packed = packOutput[0];
 const paths = packed.files.map((file) => file.path);
 
-for (const file of ["dist/cli/mcp.js", "dist/cli/http.js"]) {
+for (const file of ["dist/cli/mcp.js", "dist/cli/http.js", "dist/cli/hosted.js"]) {
   if (!paths.includes(file)) throw new Error(`Packed tarball does not include ${file}`);
 }
 if (paths.some((path) => path.includes("/test/") || path.endsWith(".test.js"))) {
@@ -30,6 +30,11 @@ execFileSync("npm", ["install", "--ignore-scripts", tarball], {
 for (const [bin, file, expected] of [
   ["systemvitals-mcp", "mcp.js", "SYSTEMVITALS_API_URL is not set"],
   ["systemvitals-mcp-http", "http.js", "Set SYSTEMVITALS_API_URL"],
+  [
+    "systemvitals-mcp-hosted",
+    "hosted.js",
+    "Set SYSTEMVITALS_API_URL, SYSTEMVITALS_MCP_ORIGIN and SYSTEMVITALS_OAUTH_ISSUER.",
+  ],
 ]) {
   const cli = join(tempDirectory, "node_modules", ".bin", bin);
   const cliSource = readFileSync(

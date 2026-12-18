@@ -61,7 +61,7 @@ export const accountTools: readonly ToolDef[] = [
   ),
   accountTool(
     "get_health_overview",
-    "Get Health overview",
+    "Get health overview",
     "Summarize uptime, outage counts, the longest outage, broken time per organization and the checks that currently need fixing, across all organizations you can access, for the last day, week, month or quarter.",
     {
       range: z.enum(["DAY", "WEEK", "MONTH", "QUARTER"]).default("WEEK"),

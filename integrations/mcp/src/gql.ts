@@ -10,6 +10,24 @@ export type Gql = (
   variables?: Record<string, unknown>,
 ) => Promise<Record<string, unknown>>;
 
+/**
+ * The API rejected the bearer credential itself (HTTP 401 or a first GraphQL
+ * error with `extensions.code === "UNAUTHENTICATED"`), for example a revoked or
+ * expired token. The message is the normalized, user-facing one.
+ */
+export class CredentialRejectedError extends Error {
+  override name = "CredentialRejectedError";
+}
+
+/**
+ * The API authenticated the credential but refused the operation (HTTP 403, a
+ * first GraphQL error with `extensions.code === "FORBIDDEN"` or a forbidden
+ * message). The message is the normalized, user-facing one.
+ */
+export class CredentialForbiddenError extends Error {
+  override name = "CredentialForbiddenError";
+}
+
 export function normalizeGqlError(error: unknown): Error {
   const message = error instanceof Error ? error.message : "";
 
@@ -89,7 +107,7 @@ export function normalizeGqlError(error: unknown): Error {
   }
 
   const withoutTokens = message
-    .replace(/\bsvt_[A-Za-z0-9._~-]+\b/g, "[redacted]")
+    .replace(/\bsv[tocr]_[A-Za-z0-9._~-]+\b/g, "[redacted]")
     .replace(/https?:\/\/\S*\/invite\/\S+/gi, "[redacted]");
   return new Error(withoutTokens || "SystemVitals API request failed.");
 }
@@ -99,6 +117,7 @@ export function normalizeGqlError(error: unknown): Error {
  */
 export function makeGql(apiUrl: string, token: string): Gql {
   return async (query: string, variables?: Record<string, unknown>) => {
+    let kind: "rejected" | "forbidden" | undefined;
     try {
       const res = await fetch(apiUrl, {
         method: "POST",
@@ -113,7 +132,12 @@ export function makeGql(apiUrl: string, token: string): Gql {
 
       if (!res.ok) {
         if (res.status === 401) {
+          kind = "rejected";
           throw new Error("Unauthorized");
+        }
+        if (res.status === 403) {
+          kind = "forbidden";
+          throw new Error("Forbidden");
         }
         throw new Error(
           `GraphQL request failed: HTTP ${res.status} ${res.statusText}`,
@@ -122,16 +146,24 @@ export function makeGql(apiUrl: string, token: string): Gql {
 
       const json = (await res.json()) as {
         data?: Record<string, unknown>;
-        errors?: { message: string }[];
+        errors?: { message: string; extensions?: { code?: unknown } }[];
       };
 
       if (json.errors && json.errors.length > 0) {
-        throw new Error(json.errors[0].message);
+        const [{ message, extensions }] = json.errors;
+        if (extensions?.code === "UNAUTHENTICATED") kind = "rejected";
+        else if (extensions?.code === "FORBIDDEN" || /\bforbidden\b/i.test(message)) {
+          kind = "forbidden";
+        }
+        throw new Error(message);
       }
 
       return json.data ?? {};
     } catch (error) {
-      throw normalizeGqlError(error);
+      const normalized = normalizeGqlError(error);
+      if (kind === "rejected") throw new CredentialRejectedError(normalized.message);
+      if (kind === "forbidden") throw new CredentialForbiddenError(normalized.message);
+      throw normalized;
     }
   };
 }
