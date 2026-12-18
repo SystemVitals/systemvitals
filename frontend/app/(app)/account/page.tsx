@@ -21,6 +21,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { ConnectedAppsSection } from "@/components/app/connected-apps";
 import { PersonalAccessTokensSection } from "@/components/app/personal-access-tokens";
 import { GoogleMark } from "@/components/brand/google-mark";
 import { PageHeader } from "@/components/app/page-header";
@@ -136,6 +137,8 @@ export default function AccountPage() {
           </form>
         </CardContent>
       </Card>
+
+      <ConnectedAppsSection />
 
       <PersonalAccessTokensSection />
 

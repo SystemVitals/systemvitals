@@ -14,6 +14,7 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
+import { CopyField } from "@/components/app/copy-field";
 import { ConnectAgentDialog } from "@/components/app/connect-agent-dialog";
 import { PageHeader } from "@/components/app/page-header";
 import { Button } from "@/components/ui/button";
@@ -29,6 +30,41 @@ const clients = [
   { value: "claude-code", name: "Claude Code", vendor: "Anthropic", setup: "Terminal command" },
   { value: "gemini", name: "Gemini CLI", vendor: "Google", setup: "JSON settings" },
 ] as const;
+
+function HostedConnector() {
+  // Build-time public env; hidden when the hosted MCP endpoint isn't configured.
+  const mcpUrl = process.env.NEXT_PUBLIC_MCP_URL;
+  if (!mcpUrl) return null;
+  return (
+    <div className="space-y-3 rounded-xl border bg-card p-5 shadow-xs">
+      <div>
+        <p className="text-xs font-medium text-muted-foreground">Anthropic · OpenAI</p>
+        <h3 className="mt-1 text-lg font-bold">Claude and ChatGPT</h3>
+        <p className="text-sm text-muted-foreground">
+          Connect with your SystemVitals sign-in. No token needed; you approve read-only access
+          and can revoke it from your{" "}
+          <Link className="font-semibold text-primary underline" href="/account#connected-apps">
+            account
+          </Link>
+          .
+        </p>
+      </div>
+      <CopyField value={mcpUrl} label="MCP URL" />
+      <ul className="space-y-1 text-sm">
+        <li>
+          <strong>Claude:</strong> Settings → Connectors → Add custom connector, then paste the URL.
+        </li>
+        <li>
+          <strong>ChatGPT:</strong> Settings → Apps → Create, with OAuth authentication, then paste
+          the URL.
+        </li>
+      </ul>
+      <p className="text-xs text-muted-foreground">
+        Availability depends on your ChatGPT plan and workspace settings.
+      </p>
+    </div>
+  );
+}
 
 function Connections() {
   return (
@@ -56,6 +92,7 @@ function Connections() {
         where your agent runs. Choose a client to create a personal token and get its setup instructions.
         This token can manage all your organizations with your current permissions.
       </p>
+      <HostedConnector />
       <div className="grid gap-3 md:grid-cols-3">
         {clients.map(({ value, name, vendor, setup }) => (
           <div key={value} className="rounded-xl border bg-card p-5 shadow-xs">

@@ -711,3 +711,22 @@ export const DENY_OAUTH_AUTHORIZATION = gql`
     }
   }
 `;
+
+export const CONNECTED_APPS = gql`
+  query ConnectedApps {
+    connectedApps {
+      id
+      clientName
+      clientHost
+      scope
+      createdAt
+      lastUsedAt
+    }
+  }
+`;
+
+export const REVOKE_CONNECTED_APP = gql`
+  mutation RevokeConnectedApp($id: ID!) {
+    revokeConnectedApp(id: $id)
+  }
+`;
