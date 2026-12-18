@@ -13,6 +13,10 @@ type LegalDocumentProps = {
   summary: string;
   effectiveDate: string;
   sections: LegalSection[];
+  /** Label before the date, e.g. "Updated" for documentation pages. */
+  dateLabel?: string;
+  /** Heading of the contact box at the end of the document. */
+  questionsHeading?: string;
 };
 
 export function LegalDocument({
@@ -21,6 +25,8 @@ export function LegalDocument({
   summary,
   effectiveDate,
   sections,
+  dateLabel = "Effective",
+  questionsHeading = "Questions about these terms?",
 }: LegalDocumentProps) {
   return (
     <div className="relative overflow-hidden">
@@ -42,7 +48,7 @@ export function LegalDocument({
           </p>
           <div className="mt-8 flex items-center gap-3 text-sm text-muted-foreground">
             <span className="h-2 w-2 rounded-full bg-success" aria-hidden="true" />
-            Effective {effectiveDate}
+            {dateLabel} {effectiveDate}
           </div>
         </div>
         <Heartbeat variant="divider" className="mt-12 max-w-3xl text-primary/45" />
@@ -95,7 +101,7 @@ export function LegalDocument({
 
           <div className="mt-8 rounded-xl border border-primary/20 bg-primary/5 p-6">
             <p className="font-heading text-lg font-semibold text-foreground">
-              Questions about these terms?
+              {questionsHeading}
             </p>
             <p className="mt-2 text-sm leading-6 text-muted-foreground">
               Contact us at{" "}

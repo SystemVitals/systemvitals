@@ -110,7 +110,7 @@ repository root: `docker build -f integrations/mcp/Dockerfile .`. In
 | MCP | `SYSTEMVITALS_OAUTH_ISSUER` | Must equal the API's `OAUTH_ISSUER` |
 | MCP | `SYSTEMVITALS_MCP_PORT` | Default `8787` |
 | MCP | `SYSTEMVITALS_MCP_TRUST_PROXY` | `true` behind a reverse proxy; default `false` |
-| Frontend (build time) | `NEXT_PUBLIC_MCP_URL` | `https://mcp.example.com/mcp`; empty hides the card on `/agents` |
+| Frontend (build time) | `NEXT_PUBLIC_MCP_URL` | `https://mcp.example.com/mcp`; empty hides the card on `/agents` and the public `/connectors` guide |
 
 Requirements:
 
