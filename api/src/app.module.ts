@@ -35,6 +35,16 @@ const PUBLIC_ONLY_SCHEMA_TYPES = new Set([
   'ManagedTelegramBotModel',
   'TelegramConnectionPreviewModel',
   'BillingLink',
+  'CheckEvidenceEvent',
+  'CheckEvidenceModel',
+  'ConnectedAppModel',
+  'HealthCheckBrokenTime',
+  'HealthCheckRef',
+  'HealthNeedsFixing',
+  'HealthOverview',
+  'HealthOverviewSummary',
+  'OAuthAuthorizationRequestModel',
+  'OAuthRedirect',
 ]);
 
 function isolateAdminSchema(schema: GraphQLSchema): GraphQLSchema {
