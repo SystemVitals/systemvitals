@@ -26,6 +26,7 @@ const MAX_CLIENT_NAME_LENGTH = 100;
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 const UNSAFE_NAME_CHARS = /[\p{Cc}\p{Cf}]/gu;
 const ADDRESS_REFUSED = 'ERR_OAUTH_CLIENT_ADDRESS';
+const USER_AGENT = 'SystemVitals-OAuth/1';
 
 export interface OAuthClient {
   clientId: string;
@@ -189,7 +190,8 @@ export const fetchClientDocument: FetchDocument = (
         method: 'GET',
         agent: FETCH_AGENT,
         lookup,
-        headers: { accept: 'application/json' },
+        // A fixed, identifiable agent: bot protection may challenge none at all.
+        headers: { accept: 'application/json', 'user-agent': USER_AGENT },
       },
       (res) => {
         // Defence in depth: the lookup already refused non-public hosts.

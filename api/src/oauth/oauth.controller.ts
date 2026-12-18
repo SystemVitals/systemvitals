@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Logger,
   NotFoundException,
   Post,
   Req,
@@ -110,6 +111,39 @@ export function renderAuthorizeErrorPage(message: string): string {
 `;
 }
 
+/** Longest DNS name: caps what an arbitrary client_id can put in a log. */
+const MAX_LOGGED_HOST_LENGTH = 253;
+
+/** Host of the client_id URL when it parses; never the rest of the URL. */
+function clientHostOf(query: unknown): string | undefined {
+  const clientId = (query as Record<string, unknown> | null | undefined)
+    ?.client_id;
+  if (typeof clientId !== 'string') return undefined;
+  try {
+    return (
+      new URL(clientId).hostname.slice(0, MAX_LOGGED_HOST_LENGTH) || undefined
+    );
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Operator log line for a client the authorize endpoint refused: the
+ * reason, the client host and the cause. It never includes `state`,
+ * `code_challenge`, `redirect_uri`, cookies or tokens.
+ */
+function describeClientError(error: OAuthClientError, query: unknown): string {
+  const host = clientHostOf(query);
+  const parts = [
+    `Refused an OAuth client: ${error.reason}`,
+    host ? `client host ${host}` : 'no client host',
+  ];
+  if (error.cause instanceof Error) parts.push(`cause: ${error.cause.message}`);
+  // One line per event, whatever the cause message holds.
+  return parts.join('; ').replace(/\p{Cc}+/gu, ' ');
+}
+
 /**
  * The parsed form body, or an empty form when there is none. Parameter
  * values are checked by the token service.
@@ -133,6 +167,8 @@ const SHARED_EGRESS_THROTTLE = { default: { limit: 600, ttl: 60_000 } };
 @UseGuards(ThrottlerGuard)
 @Controller()
 export class OAuthController {
+  private readonly logger = new Logger(OAuthController.name);
+
   constructor(
     private readonly config: ConfigService,
     private readonly authorization: OAuthAuthorizationService,
@@ -175,6 +211,8 @@ export class OAuthController {
         return;
       }
       if (error instanceof OAuthClientError) {
+        // Not an HttpException, so nothing else records why the client failed.
+        this.logger.warn(describeClientError(error, request.query));
         await reply
           .code(400)
           .header('content-type', 'text/html; charset=utf-8')

@@ -71,6 +71,10 @@ describe('OAuthController', () => {
     tokens.revoke.mockReset();
   });
 
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   afterAll(async () => {
     await app.close();
   });
@@ -198,6 +202,7 @@ describe('OAuthController', () => {
     });
 
     it('answers an untrusted client with a 400 HTML page and no redirect', async () => {
+      jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
       authorization.start.mockRejectedValue(
         new OAuthClientError('unsupported_client'),
       );
@@ -213,6 +218,64 @@ describe('OAuthController', () => {
       expect(response.headers.location).toBeUndefined();
       expect(response.headers['set-cookie']).toBeUndefined();
       expect(response.body).toContain('This app is not supported yet.');
+    });
+
+    it('logs why a client failed to verify, without request secrets', async () => {
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => {});
+      authorization.start.mockRejectedValue(
+        new OAuthClientError('metadata_unavailable', {
+          cause: new Error('Client metadata answered HTTP 403'),
+        }),
+      );
+      const query = new URLSearchParams({
+        client_id: 'https://claude.ai/oauth/client.json?tenant=client-query',
+        state: 'state-secret',
+        code_challenge: 'challenge-secret',
+        redirect_uri: `${REDIRECT}?from=redirect-query`,
+      });
+
+      const response = await app.inject({
+        method: 'GET',
+        url: `${AUTHORIZE_PATH}?${query.toString()}`,
+        headers: { cookie: 'sv_oauth_req=cookie-secret' },
+      });
+
+      expect(response.statusCode).toBe(400);
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn).toHaveBeenCalledWith(
+        'Refused an OAuth client: metadata_unavailable; client host claude.ai; cause: Client metadata answered HTTP 403',
+      );
+      const logged = JSON.stringify(warn.mock.calls);
+      for (const secret of [
+        'state-secret',
+        'challenge-secret',
+        'redirect-query',
+        'client-query',
+        'cookie-secret',
+        'auth_callback',
+      ]) {
+        expect(logged).not.toContain(secret);
+      }
+    });
+
+    it('logs a client failure without a parsable client_id or a cause', async () => {
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => {});
+      authorization.start.mockRejectedValue(
+        new OAuthClientError('invalid_client_id'),
+      );
+
+      await app.inject({
+        method: 'GET',
+        url: `${AUTHORIZE_PATH}?client_id=not-a-url&state=state-secret`,
+      });
+
+      expect(warn).toHaveBeenCalledWith(
+        'Refused an OAuth client: invalid_client_id; no client host',
+      );
     });
 
     it('lets unexpected failures surface as a 500', async () => {

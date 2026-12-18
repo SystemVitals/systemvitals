@@ -766,6 +766,23 @@ describe('fetchClientDocument', () => {
     expect(request.end).toHaveBeenCalled();
   });
 
+  it('identifies itself with a fixed User-Agent', async () => {
+    const { spy, respond } = mockHttps();
+
+    const pending = fetchIt();
+    respond().end('{}');
+    await pending;
+
+    const [, options] = spy.mock.calls[0] as unknown as [
+      URL,
+      https.RequestOptions,
+    ];
+    expect(options.headers).toEqual({
+      accept: 'application/json',
+      'user-agent': 'SystemVitals-OAuth/1',
+    });
+  });
+
   it('returns a redirect status without following it', async () => {
     const { request, spy, respond } = mockHttps();
 
