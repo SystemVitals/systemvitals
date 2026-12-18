@@ -54,8 +54,9 @@ the connector URL.
 
 - **Claude:** Settings → Connectors → Add custom connector, URL
   `https://<mcp host>/mcp`, then sign in to SystemVitals and approve access.
-- **ChatGPT:** Settings → Apps → Create, with OAuth authentication and the same
-  URL. Availability depends on your plan and workspace settings.
+- **ChatGPT:** Plugins → Add → Add custom MCP server, paste the same URL and
+  keep OAuth authentication, then sign in and approve access. Availability
+  depends on your plan and workspace settings.
 
 The connector has the single `health:read` scope and three read-only tools:
 `list_down_checks`, `get_check_evidence` and `get_health_overview`. It accepts

@@ -55,8 +55,8 @@ function HostedConnector() {
           <strong>Claude:</strong> Settings → Connectors → Add custom connector, then paste the URL.
         </li>
         <li>
-          <strong>ChatGPT:</strong> Settings → Apps → Create, with OAuth authentication, then paste
-          the URL.
+          <strong>ChatGPT:</strong> Plugins → Add → Add custom MCP server, paste the URL and keep
+          OAuth authentication.
         </li>
       </ul>
       <p className="text-xs text-muted-foreground">
