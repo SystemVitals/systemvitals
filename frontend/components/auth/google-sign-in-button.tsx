@@ -9,7 +9,12 @@ const GOOGLE_ENABLED = process.env.NEXT_PUBLIC_GOOGLE_AUTH_ENABLED === "true";
  * Renders nothing unless the API has Google auth configured. This is a real
  * navigation, not a fetch — the OAuth flow is a redirect.
  */
-export function GoogleSignInButton() {
+export function GoogleSignInButton({
+  onNavigate,
+}: {
+  /** Runs just before the browser leaves for Google (e.g. to remember `next`). */
+  onNavigate?: () => void;
+}) {
   if (!GOOGLE_ENABLED) return null;
   return (
     <>
@@ -20,6 +25,7 @@ export function GoogleSignInButton() {
       </div>
       <a
         href={`${API_URL}/auth/google`}
+        onClick={onNavigate}
         className={cn(buttonVariants({ variant: "outline" }), "w-full gap-2")}
       >
         <GoogleMark className="h-4 w-4" />

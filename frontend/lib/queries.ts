@@ -680,3 +680,34 @@ export const ACCOUNT_DOWN_CHECKS = gql`
     }
   }
 `;
+
+// OAuth connector consent. All three are session-only and must run with
+// `context: { fetchOptions: { credentials: "include" } }` so the API-host
+// binding cookie is sent. Never cache them: redirectUrl holds a live code.
+export const OAUTH_AUTHORIZATION_REQUEST = gql`
+  query OAuthAuthorizationRequest($id: ID!) {
+    oauthAuthorizationRequest(id: $id) {
+      id
+      clientName
+      clientHost
+      scope
+      expiresAt
+    }
+  }
+`;
+
+export const APPROVE_OAUTH_AUTHORIZATION = gql`
+  mutation ApproveOAuthAuthorization($id: ID!) {
+    approveOAuthAuthorization(id: $id) {
+      redirectUrl
+    }
+  }
+`;
+
+export const DENY_OAUTH_AUTHORIZATION = gql`
+  mutation DenyOAuthAuthorization($id: ID!) {
+    denyOAuthAuthorization(id: $id) {
+      redirectUrl
+    }
+  }
+`;

@@ -2,6 +2,7 @@
 import { Suspense, useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
+import { takePostLoginPath } from "@/lib/post-login";
 import { Heartbeat } from "@/components/heartbeat";
 
 function SigningIn() {
@@ -29,7 +30,7 @@ function CallbackHandler() {
       return;
     }
     loginWithToken(token)
-      .then(() => router.replace("/dashboard"))
+      .then(() => router.replace(takePostLoginPath() ?? "/dashboard"))
       .catch(() => router.replace("/login?error=google"));
   }, [params, router, loginWithToken]);
 

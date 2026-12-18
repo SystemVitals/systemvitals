@@ -30,6 +30,7 @@ import { Wordmark } from "@/components/brand/wordmark";
 import { GoogleSignInButton } from "@/components/auth/google-sign-in-button";
 import { cn } from "@/lib/utils";
 import { safeNext } from "@/lib/safe-next";
+import { rememberPostLoginPath } from "@/lib/post-login";
 
 // Isolated so only this leaf needs a Suspense boundary — useSearchParams()
 // bails out of static rendering otherwise, and the rest of the page (the
@@ -179,7 +180,14 @@ export default function LoginPage() {
               {loading ? "Signing in…" : "Sign in"}
             </Button>
 
-            <GoogleSignInButton />
+            <GoogleSignInButton
+              onNavigate={() => {
+                // Google's round trip drops the query string, so keep `next`.
+                if (nextPathRef.current !== "/dashboard") {
+                  rememberPostLoginPath(nextPathRef.current);
+                }
+              }}
+            />
 
             <p className="text-sm text-muted-foreground text-center">
               Don&apos;t have an account?{" "}

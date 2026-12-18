@@ -14,6 +14,11 @@ vi.mock("@/lib/auth-context", () => ({
 
 let mockSearch = "";
 
+let mockPostLogin: string | null = null;
+vi.mock("@/lib/post-login", () => ({
+  takePostLoginPath: () => mockPostLogin,
+}));
+
 import CallbackPage from "./page";
 
 describe("/auth/callback", () => {
@@ -21,6 +26,17 @@ describe("/auth/callback", () => {
     replace.mockClear();
     loginWithToken.mockClear();
     loginWithToken.mockResolvedValue(undefined);
+    mockPostLogin = null;
+  });
+
+  it("google sign-in returns to consent", async () => {
+    mockSearch = "token=abc.def.ghi";
+    mockPostLogin = "/oauth/consent?request=abc";
+    render(<CallbackPage />);
+
+    await waitFor(() => {
+      expect(replace).toHaveBeenCalledWith("/oauth/consent?request=abc");
+    });
   });
 
   it("stores the token and lands on the dashboard", async () => {
