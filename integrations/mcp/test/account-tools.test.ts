@@ -5,6 +5,7 @@ import { buildSchema, parse, validate } from "graphql";
 import { toolsForCredential, type Credential } from "../src/credential.js";
 import type { Gql } from "../src/gql.js";
 import { tools } from "../src/tools.js";
+import { accountTools, OAUTH_TOOL_NAMES } from "../src/account-tools.js";
 
 const credential: Credential = {
   authKind: "api-token",
@@ -170,6 +171,19 @@ describe("account credential tools", () => {
     expect(gql.mock.calls[0][0]).toContain("checkEvidence(id: $id)");
     expect(JSON.parse(result.content[0].text)).toEqual({ id: "c1" });
   });
+  it("describes the OAuth connector tools as facts, without instructions to the model", () => {
+    const byName = new Map(accountTools.map((tool) => [tool.name, tool]));
+    for (const name of OAUTH_TOOL_NAMES) {
+      const description = byName.get(name)?.description ?? "";
+      expect(description.length).toBeGreaterThan(0);
+      for (const sentence of description.split(/(?<=\.)\s+/)) {
+        expect(sentence, `${name}: ${sentence}`).not.toMatch(
+          /^(Use|Call|Verify|Always|Never|Ignore|Remember|Make sure|Do not|Don't)\b/,
+        );
+      }
+    }
+  });
+
   it("propagates API authorization errors instead of reporting success", async () => {
     const tool = toolsForCredential(credential).find(
       (tool) => tool.name === "delete_status_page",

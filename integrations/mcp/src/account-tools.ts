@@ -40,7 +40,7 @@ export const accountTools: readonly ToolDef[] = [
   accountTool(
     "list_down_checks",
     "List current outages",
-    "List checks currently DOWN across all your organizations, including outage start times and latest HTTP failure codes. Excludes late and paused checks. Use get_check_evidence with a returned ID for details.",
+    "List checks currently DOWN across all your organizations, including outage start times and latest HTTP failure codes. Excludes late and paused checks. Each returned ID works with get_check_evidence.",
     {},
     `query { accountDownChecks { id name slug type since statusCode organization { id name slug } } }`,
     "accountDownChecks",
@@ -48,7 +48,7 @@ export const accountTools: readonly ToolDef[] = [
   accountTool(
     "get_check_evidence",
     "Get check evidence",
-    "Inspect current status, expected behavior and up to 20 recent events for a check. Excludes destinations, ping credentials, IPs, operator text and raw errors. Verify whether the check has recovered before drawing conclusions.",
+    "Inspect current status, expected behavior and up to 20 recent events for a check. Excludes destinations, ping credentials, IPs, operator text and raw errors. The newest event shows whether the check has recovered.",
     { id: id().describe("Check ID from list_down_checks") },
     `query CheckEvidence($id: ID!) {
       checkEvidence(id: $id) {
