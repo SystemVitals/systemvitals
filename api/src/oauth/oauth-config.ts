@@ -12,6 +12,9 @@ export const OAUTH_TTL = {
 
 export const DEFAULT_OAUTH_CLIENT_HOSTS = 'claude.ai,chatgpt.com';
 
+/** Same fallback as AuthController.appUrl(). */
+export const DEFAULT_APP_URL = 'http://localhost:9999';
+
 export interface OAuthSettings {
   issuer: string;
   resource: string;
@@ -19,21 +22,33 @@ export interface OAuthSettings {
   appUrl: string;
 }
 
-/** Returns null when MCP_RESOURCE_URL is unset (OAuth disabled). */
+function readTrimmed(cfg: ConfigService, key: string): string {
+  return cfg.get<string>(key)?.trim() ?? '';
+}
+
+function withoutTrailingSlash(url: string): string {
+  return url.replace(/\/+$/, '');
+}
+
+/**
+ * Returns null (OAuth disabled, endpoints 404) unless both MCP_RESOURCE_URL
+ * and OAUTH_ISSUER are set.
+ */
 export function readOAuthSettings(cfg: ConfigService): OAuthSettings | null {
-  const resource = cfg.get<string>('MCP_RESOURCE_URL')?.trim();
-  if (!resource) return null;
+  const resource = readTrimmed(cfg, 'MCP_RESOURCE_URL');
+  const issuer = withoutTrailingSlash(readTrimmed(cfg, 'OAUTH_ISSUER'));
+  if (!resource || !issuer) return null;
   const hosts = (
-    cfg.get<string>('OAUTH_ALLOWED_CLIENT_HOSTS')?.trim() ||
-    DEFAULT_OAUTH_CLIENT_HOSTS
+    readTrimmed(cfg, 'OAUTH_ALLOWED_CLIENT_HOSTS') || DEFAULT_OAUTH_CLIENT_HOSTS
   )
     .split(',')
     .map((host) => host.trim().toLowerCase())
     .filter(Boolean);
   return {
-    issuer: cfg.get<string>('OAUTH_ISSUER')?.trim() ?? '',
+    issuer,
     resource,
     allowedClientHosts: hosts,
-    appUrl: cfg.get<string>('APP_URL')?.trim() ?? '',
+    appUrl:
+      withoutTrailingSlash(readTrimmed(cfg, 'APP_URL')) || DEFAULT_APP_URL,
   };
 }
