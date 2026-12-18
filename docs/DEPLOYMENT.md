@@ -46,6 +46,7 @@ For independent application rollouts, deploy the stateful infrastructure and app
 | API | `api/Dockerfile`, repository-root context | `/health/ready` |
 | Frontend | `frontend/Dockerfile`, `frontend` context | `/api/health` |
 | Worker | `worker/Dockerfile`, repository-root context | readiness-marker Docker health check |
+| Hosted MCP (optional) | `integrations/mcp/Dockerfile`, repository-root context; its own domain such as `mcp.example.com`, port 8787 | `/health` |
 
 Keep the infrastructure Compose deployment stateful and set its auto-deploy to disabled. Its compose file must remain free of production values. Configure the API, frontend, and worker as three applications that automatically deploy from `main`.
 
@@ -88,6 +89,59 @@ this public repository. Deployment automation may load it in memory, but must
 never copy it into this checkout, print its values, add its values to tests or
 logs, or commit it. Other installations should use their own equivalently
 protected external environment source.
+
+## OAuth connector for Claude and ChatGPT
+
+The optional connector lets Claude and ChatGPT read health data through OAuth 2.1.
+The API is the authorization server; the hosted MCP service
+(`integrations/mcp/Dockerfile`, bin `systemvitals-mcp-hosted`) is the resource
+server and accepts only `svo_` OAuth access tokens. Both are built from the
+repository root: `docker build -f integrations/mcp/Dockerfile .`. In
+`docker-compose.prod.yml` it is the `mcp` service under `profiles: ["mcp"]`.
+
+| Where | Variable | Value |
+| --- | --- | --- |
+| API | `OAUTH_ISSUER` | The API's public origin, e.g. `https://api.example.com` |
+| API | `MCP_RESOURCE_URL` | `https://mcp.example.com/mcp` |
+| API | `OAUTH_ALLOWED_CLIENT_HOSTS` | Optional; default `claude.ai,chatgpt.com` |
+| API | `APP_URL` | Existing; the frontend origin used for the consent page |
+| MCP | `SYSTEMVITALS_API_URL` | The API's GraphQL URL, e.g. `https://api.example.com/graphql` |
+| MCP | `SYSTEMVITALS_MCP_ORIGIN` | `https://mcp.example.com` |
+| MCP | `SYSTEMVITALS_OAUTH_ISSUER` | Must equal the API's `OAUTH_ISSUER` |
+| MCP | `SYSTEMVITALS_MCP_PORT` | Default `8787` |
+| MCP | `SYSTEMVITALS_MCP_TRUST_PROXY` | `true` behind a reverse proxy; default `false` |
+| Frontend (build time) | `NEXT_PUBLIC_MCP_URL` | `https://mcp.example.com/mcp`; empty hides the card on `/agents` |
+
+Requirements:
+
+- OAuth stays inert while `MCP_RESOURCE_URL` or `OAUTH_ISSUER` is unset: the
+  well-known, `/oauth/authorize`, `/oauth/token` and `/oauth/revoke` routes
+  return 404. Leave them unset to keep the feature off.
+- `OAUTH_ISSUER` must be exactly the API's public origin, the same host the
+  frontend calls as `NEXT_PUBLIC_API_URL`, because the consent binding cookie is
+  set host-only on the issuer host. `SYSTEMVITALS_OAUTH_ISSUER` must equal
+  `OAUTH_ISSUER`, and `MCP_RESOURCE_URL` must equal
+  `${SYSTEMVITALS_MCP_ORIGIN}/mcp`. The MCP service refuses an issuer with a
+  query, fragment, credentials or a non-canonical form.
+- The frontend and API must be same-site (for example `app.example.com` and
+  `api.example.com`) so the SameSite=Lax binding cookie is sent with the
+  credentialed consent calls.
+- Behind Traefik or another reverse proxy set `SYSTEMVITALS_MCP_TRUST_PROXY=true`;
+  otherwise every client shares the proxy IP's 600/min limit. Enable it only when
+  the container port is not directly reachable. MCP rate limits are in memory per
+  instance: 120/min per token and 600/min per IP.
+- The API token endpoint is throttled at 600/min per IP, because Claude and
+  ChatGPT call from shared egress IPs.
+- `POST /oauth/revoke` returns 200 for any well-formed request (RFC 7009) and
+  400 `invalid_request` when `token` is missing or repeated.
+- `NEXT_PUBLIC_MCP_URL` is inlined at build time: pass it as a build argument
+  and rebuild the frontend image to change it.
+
+Release order: API, then MCP, then frontend. The API must be ready
+(`/health/ready`) before the MCP service starts, and the MCP service must answer
+`/health` before the frontend that links to it rolls out. No database migration
+adds to this order beyond the API's own startup migrations. Set the API variables
+last, once the MCP service is reachable, to switch the connector on.
 
 ## Account PAT rollout
 
@@ -182,7 +236,7 @@ Before and after every deployment:
 
 1. Confirm database backups are current and restorable.
 2. Confirm migrations complete before application readiness is declared.
-3. Check the API `/health/ready` and frontend `/api/health` endpoints.
+3. Check the API `/health/ready` and frontend `/api/health` endpoints (and the hosted MCP `/health`, if deployed).
 4. Confirm the worker readiness health check is healthy and that a test check can be processed.
 
 Use least-privilege deployment credentials and rotate any credential that may have been exposed.

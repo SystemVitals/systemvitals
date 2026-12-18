@@ -156,6 +156,10 @@ const sections: LegalSection[] = [
           </li>
         </ul>
         <p>
+          Apps you connect through OAuth, such as Claude or ChatGPT, receive
+          only the health data you approve. You can revoke them under Account.
+        </p>
+        <p>
           Public status pages intentionally disclose the names, status, and
           incident information that an authorized user chooses to publish.
         </p>

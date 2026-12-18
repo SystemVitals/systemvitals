@@ -43,6 +43,32 @@ Revoke an exposed or unused token in Account. Keep any configuration containing 
 credential private and out of source control. Check results can contain sensitive
 URLs, event details and runbooks. Choose a trusted client and review tool calls.
 
+## Claude and ChatGPT
+
+A hosted, OAuth-only endpoint lets Claude and ChatGPT connect without a token.
+It is a separate service (`systemvitals-mcp-hosted`, `integrations/mcp/Dockerfile`)
+that your SystemVitals deployment operator configures; see the
+[deployment guide](../../docs/DEPLOYMENT.md#oauth-connector-for-claude-and-chatgpt)
+for its environment and release order. Once it runs, **Connect AI agents** shows
+the connector URL.
+
+- **Claude:** Settings → Connectors → Add custom connector, URL
+  `https://<mcp host>/mcp`, then sign in to SystemVitals and approve access.
+- **ChatGPT:** Settings → Apps → Create, with OAuth authentication and the same
+  URL. Availability depends on your plan and workspace settings.
+
+The connector has the single `health:read` scope and three read-only tools:
+`list_down_checks`, `get_check_evidence` and `get_health_overview`. It accepts
+only OAuth access tokens, never PATs. Review and revoke connected apps under
+**Account → Connected apps**.
+
+Hosted environment: `SYSTEMVITALS_API_URL` (GraphQL URL), `SYSTEMVITALS_MCP_ORIGIN`
+(public origin), `SYSTEMVITALS_OAUTH_ISSUER` (must equal the API's `OAUTH_ISSUER`,
+the API's public origin), `SYSTEMVITALS_MCP_PORT` (default 8787) and
+`SYSTEMVITALS_MCP_TRUST_PROXY` (`true` behind a reverse proxy whose container
+port is not directly reachable; otherwise all clients share the proxy IP's limit).
+Rate limits are in memory per instance: 120/min per token, 600/min per IP.
+
 ## Local clients
 
 The stdio process requires `SYSTEMVITALS_API_URL` (the complete GraphQL URL)
@@ -128,7 +154,7 @@ headers and bodies from logs. Clients use Streamable HTTP POST with
 `Authorization: Bearer <bridge key>`. Rotate the key by restarting the bridge
 with a fresh secret.
 
-The default bridge exposes two read-only tools, `list_down_checks` and
+The default bridge does not expose `get_health_overview`; it exposes two read-only tools, `list_down_checks` and
 `get_check_evidence`, plus the `triage_outages` prompt for clients with prompt
 support. Check and organization names are shared with the client. Event evidence
 omits destinations, ping secrets, source IPs, raw errors and free-text notes.
@@ -208,8 +234,8 @@ The server introspects the credential before registering tools:
 
 - Session JWTs and legacy broad `read`/`write` tokens retain all **26** tools
   below for compatibility.
-- Account PATs (`ACCOUNT`, explicit `account:manage`) expose **44** tools: the
-  existing 26 plus the account catalog below, across current organization
+- Account PATs (`ACCOUNT`, explicit `account:manage`) expose **45** tools: the
+  existing 26 plus the account catalog below (including `get_health_overview`), across current organization
   memberships and roles. They cannot change passwords, administer tokens, or
   access platform administration.
 - A full organization-scoped agent connection exposes **9** check tools: two
@@ -302,12 +328,13 @@ across all organizations attributed to one creator account. The previous
 creator remains an owner after transfer, and deleting an organization never
 changes account billing.
 
-## Account PAT tool catalog (17 additional tools)
+## Account PAT tool catalog (19 additional tools)
 
 | Tool | Description |
 |---|---|
 | `list_down_checks` | Read current DOWN checks across all current memberships with organization, check ID, outage start and latest HTTP failure code |
 | `get_check_evidence` | Compare a check’s current state and thresholds with up to 20 timestamped observations, status codes and response times |
+| `get_health_overview` | Summarize uptime, outage counts, the longest outage, broken time per organization and checks needing a fix for a day, week, month or quarter |
 | `get_account` | Read account identity and accessible organizations |
 | `get_subscription` | Read subscription, plan and aggregate usage |
 | `get_organization_check_allowance` | Read the workspace creator's shared check allowance |
