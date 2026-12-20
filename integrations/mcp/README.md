@@ -50,12 +50,15 @@ It is a separate service (`systemvitals-mcp-hosted`, `integrations/mcp/Dockerfil
 that your SystemVitals deployment operator configures; see the
 [deployment guide](../../docs/DEPLOYMENT.md#oauth-connector-for-claude-and-chatgpt)
 for its environment and release order. Once it runs, **Connect AI agents** shows
-the connector URL.
+the connector URL, and the public `/connectors` page on the SystemVitals site
+documents setup, tools, example prompts and permissions for users and connector
+directory reviewers.
 
 - **Claude:** Settings → Connectors → Add custom connector, URL
   `https://<mcp host>/mcp`, then sign in to SystemVitals and approve access.
-- **ChatGPT:** Settings → Apps → Create, with OAuth authentication and the same
-  URL. Availability depends on your plan and workspace settings.
+- **ChatGPT:** Plugins → Add → Add custom MCP server, paste the same URL and
+  keep OAuth authentication, then sign in and approve access. Availability
+  depends on your plan and workspace settings.
 
 The connector has the single `health:read` scope and three read-only tools:
 `list_down_checks`, `get_check_evidence` and `get_health_overview`. It accepts

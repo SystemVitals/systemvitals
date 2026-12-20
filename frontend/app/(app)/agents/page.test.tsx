@@ -89,7 +89,7 @@ describe("AI agents", () => {
     expect(screen.getByRole("button", { name: "Copy MCP URL" })).toBeInTheDocument();
     expect(screen.getByText(/Settings → Connectors → Add custom connector/)).toBeInTheDocument();
     expect(
-      screen.getByText(/Settings → Apps → Create, with OAuth authentication/),
+      screen.getByText(/Plugins → Add → Add custom MCP server, paste the URL and keep OAuth/),
     ).toBeInTheDocument();
     expect(screen.getByText(/depends on your ChatGPT plan and workspace settings/)).toBeInTheDocument();
   });

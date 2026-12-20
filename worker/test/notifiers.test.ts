@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from "vitest";
 import { ChannelType } from "@systemvitals/database";
 import {
   dispatchChannel,
@@ -59,14 +59,14 @@ function expectNoTelegramLeak(error: string): void {
 
 describe("dispatchChannel", () => {
   let mailer: CollectingMailer;
-  let httpPost: ReturnType<typeof vi.fn>;
-  let telegramPost: ReturnType<typeof vi.fn>;
+  let httpPost: Mock<NotifierDeps["httpPost"]>;
+  let telegramPost: Mock<NotifierDeps["telegramPost"]>;
   let deps: NotifierDeps;
 
   beforeEach(() => {
     mailer = new CollectingMailer();
-    httpPost = vi.fn().mockResolvedValue({ ok: true, status: 200 });
-    telegramPost = vi.fn().mockResolvedValue({
+    httpPost = vi.fn<NotifierDeps["httpPost"]>().mockResolvedValue({ ok: true, status: 200 });
+    telegramPost = vi.fn<NotifierDeps["telegramPost"]>().mockResolvedValue({
       ok: true,
       status: 200,
       body: { ok: true, result: { message_id: 123 } },
