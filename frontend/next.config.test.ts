@@ -1,3 +1,5 @@
+// Initialize the same AsyncLocalStorage global used by the Next.js server.
+import "next/dist/server/node-environment-baseline";
 import { describe, expect, it } from "vitest";
 import { unstable_getResponseFromNextConfig } from "next/experimental/testing/server";
 import nextConfig from "./next.config";
