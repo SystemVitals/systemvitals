@@ -17,7 +17,7 @@
   "description": "",
   "dependencies": {
     "@prisma/client": "^6.19.3",
-    "prisma": "^6.19.3"
+    "prisma": "^8.0.1"
   },
   "devDependencies": {
     "dotenv": "^17.4.2",
