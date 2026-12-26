@@ -12,6 +12,11 @@ Run validation from the relevant directory:
 
 Docker build contexts are intentional: build the API and worker from the repository root (`-f api/Dockerfile .` and `-f worker/Dockerfile .`), and build the frontend from `frontend/` (`-f frontend/Dockerfile frontend`).
 
+CI installs database, API and worker dependencies in parallel, then generates
+Prisma and migrates the database before testing. Keep database-backed suites
+sequential. Build all four images on the same runner and wait for each build
+to succeed before the combined API, worker and frontend smoke test.
+
 Organizations are the only public workspace. Each organization owns exactly
 one internal project used by existing relations, authorization, workers, and
 job payloads. New public operations use `organizationId`; deprecated
