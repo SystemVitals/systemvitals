@@ -58,10 +58,22 @@ jobs:
             api/package-lock.json
             worker/package-lock.json
 
-      # ── database ────────────────────────────────────────────────
-      - name: Install database deps
-        run: npm ci
-        working-directory: database
+      # These npm projects have separate lockfiles. The API and worker link
+      # ../database, but only consume its generated client after this step.
+      - name: Install database, api and worker deps in parallel
+        run: |
+          npm ci --prefix database --prefer-offline &
+          database=$!
+          npm ci --prefix api --prefer-offline &
+          api=$!
+          npm ci --prefix worker --prefer-offline &
+          worker=$!
+
+          failed=0
+          wait "$database" || failed=1
+          wait "$api" || failed=1
+          wait "$worker" || failed=1
+          exit "$failed"
 
       - name: Generate Prisma client
         run: npm run generate
@@ -80,10 +92,6 @@ jobs:
         working-directory: database
 
       # ── api ─────────────────────────────────────────────────────
-      - name: Install api deps
-        run: npm ci
-        working-directory: api
-
       - name: Lint api
         run: npm run lint
         working-directory: api
@@ -101,10 +109,6 @@ jobs:
         working-directory: api
 
       # ── worker ───────────────────────────────────────────────────
-      - name: Install worker deps
-        run: npm ci
-        working-directory: worker
-
       - name: Type-check worker
         run: npx tsc --noEmit
         working-directory: worker
@@ -133,7 +137,7 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
 
       - name: Install frontend deps
-        run: npm ci
+        run: npm ci --prefer-offline
         working-directory: frontend
 
       - name: Lint frontend
@@ -161,22 +165,30 @@ jobs:
           shellcheck api/docker-entrypoint.sh worker/docker-entrypoint.sh scripts/test/docker-entrypoints.test.sh
           bash scripts/test/docker-entrypoints.test.sh
 
-      - name: Build api image
-        run: docker build -f api/Dockerfile -t systemvitals-api:ci .
-
-      - name: Build worker image
-        run: docker build -f worker/Dockerfile -t systemvitals-worker:ci .
-
-      - name: Build frontend image
+      # Use one Docker daemon so the smoke test can run the exact local
+      # images together. BuildKit shares the common API and worker layers.
+      - name: Build deployment images in parallel
         run: |
+          docker build -f api/Dockerfile -t systemvitals-api:ci . &
+          api=$!
+          docker build -f worker/Dockerfile -t systemvitals-worker:ci . &
+          worker=$!
           docker build -f frontend/Dockerfile -t systemvitals-frontend:ci \
             --build-arg NEXT_PUBLIC_API_URL=http://localhost:8888 \
             --build-arg NEXT_PUBLIC_APP_URL=http://localhost:9999 \
             --build-arg NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=false \
-            frontend
+            frontend &
+          frontend=$!
+          docker build -f integrations/mcp/Dockerfile -t systemvitals-mcp:ci . &
+          mcp=$!
 
-      - name: Build mcp image
-        run: docker build -f integrations/mcp/Dockerfile -t systemvitals-mcp:ci .
+          # A bare wait hides a failed background build.
+          failed=0
+          wait "$api" || failed=1
+          wait "$worker" || failed=1
+          wait "$frontend" || failed=1
+          wait "$mcp" || failed=1
+          exit "$failed"
 
       - name: Inspect and smoke-test images
         env:
@@ -201,7 +213,7 @@ jobs:
           cache-dependency-path: integrations/mcp/package-lock.json
 
       - name: Install mcp deps
-        run: npm ci
+        run: npm ci --prefer-offline
         working-directory: integrations/mcp
 
       - name: Type-check mcp
